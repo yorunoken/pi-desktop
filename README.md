@@ -1,61 +1,37 @@
 <p align="center"><img src="resources/icon.png" width="112" alt=""></p>
 
-<h1 align="center">🤌i-gna</h1>
+<h1 align="center">Pi Desktop</h1>
 
-<p align="center">A desktop app for the <a href="https://pi.dev">pi coding agent</a>. Your pi, with a window.</p>
+Pi Desktop is a Linux-focused fork of [pi-gna](https://github.com/manuelcecchetto/pi-gna) for the [pi coding agent](https://pi.dev).
+It runs your installed Pi over RPC and uses your existing models, extensions, settings and sessions.
 
-![pi-gna: the sidebar of projects and chats, and a new chat over Pigna, the mascot, in a rowing boat in Monet’s Impression, Sunrise](docs/screenshot.webp)
+- **New chat** starts outside a project with tools available. Each chat gets a working folder under
+  `$XDG_DATA_HOME/pi-desktop/chats` (by default `~/.local/share/pi-desktop/chats`). The folders keep files separate.
+  Tools still have your usual filesystem permissions.
+- **Projects** shows pinned folders and the five most recent projects. Choose **Show all projects** for the rest.
+- **Delete chat** moves the saved conversation to Trash after confirmation. Files in the working folder stay in place.
+- The transcript follows the bottom until you scroll up. Tool calls and intermediate replies stay visible when thinking is collapsed.
 
-**pi-gna** (Italian *pigna*, as in the 🤌 "mano a pigna" gesture) is a frontend, not a fork. Every chat is a
-`pi --mode rpc` process running the pi you already have: your models and logins, settings, extensions, skills,
-prompt templates and MCP servers, and your sessions are pi's own session files. Start a chat in the terminal,
-continue it in pi-gna, and go back. Nothing to migrate, nothing to configure twice.
+## Run Pi Desktop from source
 
-macOS only for now (Apple silicon and Intel). Linux (KDE Plasma on Wayland) is experimental and runs from source: see [docs/LINUX.md](docs/LINUX.md).
+Install Node 24, pnpm 10, Git, ripgrep and Pi 1.x. Make sure `pi` is on your PATH.
 
-## Install
-
-**Let pi do it.** Paste this into pi (or any coding agent):
-
-```text
-Install pi-gna for me by following the "For agents" steps in https://github.com/manuelcecchetto/pi-gna
+```sh
+git clone https://github.com/yorunoken/pi-desktop.git
+cd pi-desktop
+pnpm install --frozen-lockfile
+node node_modules/electron/install.js
+pnpm build
+app="$PWD/bin/pi-gna.mjs"
+(cd "$HOME" && node "$app")
 ```
 
-**Or by hand:** download `pi-gna-arm64.dmg` (Apple silicon) or `pi-gna-x64.dmg` (Intel) from
-[Releases](https://github.com/manuelcecchetto/pi-gna/releases/latest), drag pi-gna to Applications, and run
-`pi install git:github.com/manuelcecchetto/pi-gna` for the `pi --pigna` flag. Builds are not notarized (no paid
-Apple certificate behind this), so a browser download opens with "Apple could not verify…": click **Open
-Anyway** in System Settings > Privacy & Security, or run `xattr -dr com.apple.quarantine /Applications/pi-gna.app`.
+The last command starts Chat mode. Run `node "$app"` from a project directory to open it instead.
+After pulling changes, repeat the install and build steps in the checkout and restart the app.
 
-### For agents
-
-Run these on the user's Mac and report what happened. Stop and tell the user if a step fails.
-
-1. Check prerequisites: `uname -s` must print `Darwin`, and `pi --version` must print 1.0.0 or newer. If pi is
-   missing, ask before installing it (`npm install -g @earendil-works/pi-coding-agent`); the user then has to run
-   `pi` once and log in to a model provider.
-2. Install the app (quit pi-gna first if it is running; this replaces an older copy):
-
-   ```sh
-   arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
-   curl -fL -o /tmp/pi-gna.dmg "https://github.com/manuelcecchetto/pi-gna/releases/latest/download/pi-gna-$arch.dmg"
-   hdiutil attach -nobrowse -quiet -mountpoint /tmp/pi-gna-dmg /tmp/pi-gna.dmg
-   rm -rf /Applications/pi-gna.app && ditto /tmp/pi-gna-dmg/pi-gna.app /Applications/pi-gna.app
-   hdiutil detach -quiet /tmp/pi-gna-dmg && rm /tmp/pi-gna.dmg
-   ```
-
-3. Add the `--pigna` flag to pi: `pi install git:github.com/manuelcecchetto/pi-gna`.
-4. Tell the user: open pi-gna from Applications, or run `pi --pigna` in a project to open it there with the
-   terminal as its log. If `@` file mentions should work, `rg` ([ripgrep](https://github.com/BurntSushi/ripgrep))
-   must be installed.
-
-## Updating
-
-pi-gna checks GitHub for a new release when it starts and every few hours (pi-gna > Check for Updates… checks
-now). A row at the foot of the sidebar announces it; open it for the release notes and click **Update**: pi-gna
-downloads and verifies the new version and installs it when you quit, or right away with **Restart now**. A copy
-that cannot replace itself, say one opened straight from Downloads, links to the download instead. `pi update`
-updates the `--pigna` flag.
+The original profile directory (`~/.config/pi-gna` on Linux) and launcher filename are retained for compatibility.
+See the [Linux notes](docs/LINUX.md) for KDE Computer Use dependencies. The reference below comes from upstream
+and includes macOS features and shortcuts.
 
 ## What you get
 
@@ -231,6 +207,6 @@ architecture, packaging and pi RPC notes.
 
 ## License
 
-[MIT](LICENSE). The hand in the logo is [Twemoji](https://github.com/jdecked/twemoji)'s 🤌 (© Twitter, Inc. and
+[MIT](LICENSE). The hand in the original pi-gna logo is [Twemoji](https://github.com/jdecked/twemoji)'s 🤌 (© Twitter, Inc. and
 other contributors, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)), mirrored and turned to make the P.
 pi-gna is an independent project, not affiliated with pi.

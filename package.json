@@ -6,13 +6,13 @@
   "description": "A desktop app for the pi coding agent",
   "author": "Manuel Cecchetto",
   "license": "MIT",
-  "homepage": "https://github.com/manuelcecchetto/pi-gna",
+  "homepage": "https://github.com/yorunoken/pi-desktop",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/manuelcecchetto/pi-gna.git"
+    "url": "git+https://github.com/yorunoken/pi-desktop.git"
   },
   "bugs": {
-    "url": "https://github.com/manuelcecchetto/pi-gna/issues"
+    "url": "https://github.com/yorunoken/pi-desktop/issues"
   },
   "keywords": [
     "pi-package"

@@ -13,7 +13,7 @@ const SHA = "b94cce76e9bc92fb701ed510599ee1edbe52387738199101985fedf16e2e7a25";
 // The shape of GitHub's releases/latest answer, trimmed to what the updater reads.
 const latest = (patch: Record<string, unknown> = {}) => ({
   tag_name: "v0.2.0",
-  html_url: "https://github.com/manuelcecchetto/pi-gna/releases/tag/v0.2.0",
+  html_url: "https://github.com/yorunoken/pi-desktop/releases/tag/v0.2.0",
   body: "- The sidebar shows pi-gna's version.",
   published_at: "2026-10-03T17:00:00Z",
   assets: [
@@ -21,9 +21,9 @@ const latest = (patch: Record<string, unknown> = {}) => ({
       name: "pi-gna-arm64.dmg",
       size: 113747161,
       digest: `sha256:${SHA}`,
-      browser_download_url: "https://github.com/manuelcecchetto/pi-gna/releases/download/v0.2.0/pi-gna-arm64.dmg",
+      browser_download_url: "https://github.com/yorunoken/pi-desktop/releases/download/v0.2.0/pi-gna-arm64.dmg",
     },
-    { name: "pi-gna-x64.dmg", size: 120576488, digest: null, browser_download_url: "https://github.com/manuelcecchetto/pi-gna/releases/download/v0.2.0/pi-gna-x64.dmg" },
+    { name: "pi-gna-x64.dmg", size: 120576488, digest: null, browser_download_url: "https://github.com/yorunoken/pi-desktop/releases/download/v0.2.0/pi-gna-x64.dmg" },
   ],
   ...patch,
 });
@@ -47,9 +47,9 @@ describe("parseRelease", () => {
     expect(parseRelease(latest(), "pi-gna-arm64.dmg")).toEqual({
       version: "0.2.0",
       notes: "- The sidebar shows pi-gna's version.",
-      url: "https://github.com/manuelcecchetto/pi-gna/releases/tag/v0.2.0",
+      url: "https://github.com/yorunoken/pi-desktop/releases/tag/v0.2.0",
       publishedAt: "2026-10-03T17:00:00Z",
-      dmg: { url: "https://github.com/manuelcecchetto/pi-gna/releases/download/v0.2.0/pi-gna-arm64.dmg", size: 113747161, sha256: SHA },
+      dmg: { url: "https://github.com/yorunoken/pi-desktop/releases/download/v0.2.0/pi-gna-arm64.dmg", size: 113747161, sha256: SHA },
     });
   });
 
@@ -62,7 +62,7 @@ describe("parseRelease", () => {
 
   it("only links release pages on github.com", () => {
     expect(parseRelease(latest({ html_url: "https://evil.example/v0.2.0" }), "pi-gna-arm64.dmg").url).toBe(
-      "https://github.com/manuelcecchetto/pi-gna/releases/tag/v0.2.0",
+      "https://github.com/yorunoken/pi-desktop/releases/tag/v0.2.0",
     );
   });
 
