@@ -92,6 +92,8 @@ if (process.env.PIGNA_USER_DATA) {
 } else {
   adoptProfile("pi studio", "pi-studio-browser");
 }
+const chatDir = join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "pi-desktop", "chats");
+mkdirSync(chatDir, { recursive: true, mode: 0o700 });
 // The browser pane's cookies would otherwise be encrypted with a key in the login keychain ("pi-gna Safe Storage"),
 // and with an ad-hoc signature macOS asks for it again after every update. A fixed key is enough for this profile.
 if (process.platform === "darwin") app.commandLine.appendSwitch("use-mock-keychain");
@@ -225,7 +227,7 @@ const host = new SessionHost((batch) => hub.publishBatch(`chat:${batch.handle}`,
   computer: (process.platform === "darwin" || process.platform === "linux") && (await computerPolicy.get()).enabled,
   visuals: (await settings.get()).visuals,
   keepOnRestart: (await settings.get()).keepChatsOnRestart,
-}), () => current.yolo);
+}), () => current.yolo, chatDir);
 host.onGlobal(publish);
 // A settled run changed its session file (its time, maybe its title): re-index that one file and upsert it into every
 // client's list, instead of each client listing the sessions folder again. pi names the file, since /new, /resume and
@@ -399,7 +401,7 @@ function createWindow(): void {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
-      additionalArguments: [`--studio-home=${homedir()}`, `--studio-launch-cwd=${launchCwd}`, `--pigna-build=${__PIGNA_BUILD__}`, `--pigna-version=${app.getVersion()}`],
+      additionalArguments: [`--studio-home=${homedir()}`, `--studio-chat-dir=${chatDir}`, `--studio-launch-cwd=${launchCwd}`, `--pigna-build=${__PIGNA_BUILD__}`, `--pigna-version=${app.getVersion()}`],
     },
   });
   if (background) {

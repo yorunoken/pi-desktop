@@ -632,6 +632,7 @@ export interface StudioApi {
   homeDir: string;
   /** Directory pi-gna was launched from (home when opened from Finder); new sessions default to it. */
   launchCwd: string;
+  chatDir: string;
   /**
    * This page is a newer build than the running main process: a checkout's `out/` was rebuilt and the window
    * reloaded. Calls into main can fail (say "No handler registered") until pi-gna restarts.

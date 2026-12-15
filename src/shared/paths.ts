@@ -14,3 +14,8 @@ export function isAbsoluteHostPath(value: unknown): value is string {
   const [server, share] = value.slice(2).split(/[\\/]/);
   return Boolean(server && ![".", "..", "?"].includes(server) && share && ![".", ".."].includes(share));
 }
+
+/** Standalone chats use a unique child directory. Older chats used the root itself. */
+export function isChatDir(cwd: string | undefined, root: string | undefined): boolean {
+  return !!root && !!cwd && (cwd === root || (cwd.startsWith(root) && /^[\\/]chat-[a-zA-Z0-9]{6}$/.test(cwd.slice(root.length))));
+}

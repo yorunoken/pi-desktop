@@ -27,6 +27,7 @@ const arg = (name: string) => process.argv.find((value) => value.startsWith(`--$
 const api: StudioApi = {
   homeDir: arg("studio-home"),
   launchCwd: arg("studio-launch-cwd"),
+  chatDir: arg("studio-chat-dir"),
   stale: arg("pigna-build") !== __PIGNA_BUILD__,
   version: arg("pigna-version"),
   runtime: { electron: process.versions.electron ?? "", chrome: process.versions.chrome ?? "", node: process.versions.node },

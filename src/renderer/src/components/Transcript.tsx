@@ -1,3 +1,4 @@
+import { isChatDir } from "../../../shared/paths";
 import {
   AlertTriangle,
   ArrowDown,
@@ -324,7 +325,7 @@ function EmptyTranscript({ session, projectPicker }: { session: SessionState; pr
       <HeroBackdrop />
       <div className="relative flex flex-col items-center">
         {logo && <img src={logo} alt="" data-testid="project-logo" className="mb-4 size-16 object-contain" />}
-        <h1 className="text-[26px] font-medium tracking-tight text-fg">What should we build?</h1>
+        <h1 className="text-[26px] font-medium tracking-tight text-fg">{isChatDir(session.cwd, projectPicker?.chatDir) ? "What’s on your mind?" : "What should we build?"}</h1>
         {projectPicker ? (
           <ProjectPicker cwd={session.cwd} home={homeDir} {...projectPicker} />
         ) : (

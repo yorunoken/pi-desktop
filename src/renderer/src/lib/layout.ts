@@ -12,7 +12,7 @@ export const CHAT_BESIDE_BROWSER = { minWidth: "min(400px, 100% - 280px)" } as c
 export const BROWSER_MIN = 280;
 
 /** What the sidebar lists: chats grouped by project, or every project's chats in one list, newest first. */
-export type SidebarView = "projects" | "recent";
+export type SidebarView = "chats" | "projects" | "recent";
 
 export interface SidebarLayout {
   width: number;
@@ -42,7 +42,7 @@ export function loadSidebar(): SidebarLayout {
     return {
       width: typeof saved?.width === "number" ? saved.width : SIDEBAR_DEFAULT,
       collapsed: saved?.collapsed === true,
-      view: saved?.view === "recent" ? "recent" : "projects",
+      view: saved?.view === "recent" || saved?.view === "chats" ? saved.view : "projects",
     };
   } catch {
     return { width: SIDEBAR_DEFAULT, collapsed: false, view: "projects" };

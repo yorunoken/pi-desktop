@@ -1,3 +1,4 @@
+import { isChatDir } from "../../../shared/paths";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { COLUMN_LABELS, projectOf } from "../../../shared/board";
 import { baseName, relativeTime, tildify } from "../lib/format";
@@ -216,7 +217,7 @@ function useEntries(): Entry[] {
     const entries: Entry[] = [];
 
     for (const group of groups) {
-      const project = baseName(group.cwd);
+      const project = isChatDir(group.cwd, window.studio.chatDir) ? "Chat" : baseName(group.cwd);
       for (const row of group.rows) {
         const live = row.live;
         const onScreen = Boolean(live && live.handle === active && !page);
@@ -269,6 +270,7 @@ function useEntries(): Entry[] {
     }
 
     for (const group of groups) {
+      if (isChatDir(group.cwd, window.studio.chatDir)) continue;
       entries.push({
         id: `project:${group.cwd}`,
         group: "Projects",
@@ -296,9 +298,9 @@ function useEntries(): Entry[] {
       { id: "cmd:sidebar", group: "Commands", icon: PanelLeftClose, title: "Show or hide the sidebar", keys: "⇧⌘S", keywords: "toggle", run: toggleSidebar },
       { id: "cmd:expand", group: "Commands", icon: ListChevronsUpDown, title: "Expand or collapse every tool call", keys: "⌃O", keywords: "toggle tools", run: toggleExpandAll },
       { id: "cmd:computer", group: "Commands", icon: MousePointerClick, title: "Computer use settings", keys: "⇧⌘U", run: () => openSettings("computer") },
-      Boolean(chat?.sessionPath && features.kanban) &&
+      Boolean(chat?.sessionPath && !isChatDir(chat.cwd, window.studio.chatDir) && features.kanban) &&
         chat && { id: "cmd:add-to-board", group: "Commands", icon: SquareKanban, title: "Add this chat to the board", keywords: "kanban card", run: () => void addChatToBoard(chat.handle) },
-      current && {
+      current && !isChatDir(current.cwd, window.studio.chatDir) && {
         id: "cmd:pin",
         group: "Commands",
         icon: Pin,

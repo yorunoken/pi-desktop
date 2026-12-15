@@ -1,3 +1,4 @@
+import { isChatDir } from "../../../shared/paths";
 // A page header's project picker: the same page (board, laments) of another project.
 import { ChevronDown, Folder } from "./icons";
 import { useCallback, useState } from "react";
@@ -27,7 +28,7 @@ export function ProjectSwitch({ cwd, options, openTitle, onPick }: { cwd: string
         <ChevronDown size={12} className="text-faint" />
       </button>
       <Popover open={open} onClose={close} className="top-full left-0 mt-1 max-h-96 w-80 overflow-y-auto p-1">
-        {options.map((option) => (
+        {options.filter((option) => !isChatDir(option.cwd, window.studio.chatDir)).map((option) => (
           <button
             key={option.cwd}
             type="button"

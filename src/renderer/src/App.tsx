@@ -42,7 +42,7 @@ export function App() {
       } else if (event.metaKey && !event.shiftKey && key === "p") {
         event.preventDefault();
         showFileFinder();
-      } else if (event.metaKey && key === "n") {
+      } else if ((event.metaKey || (event.ctrlKey && !event.shiftKey && !event.altKey)) && key === "n") {
         event.preventDefault();
         newChat();
       } else if (key === "escape" && store.get().lightbox) {

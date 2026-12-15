@@ -1,3 +1,4 @@
+import { isChatDir } from "../../../shared/paths";
 import { ListChevronsDownUp, ListChevronsUpDown, PanelRight, Paperclip, SquareKanban } from "./icons";
 import { useRef, useState } from "react";
 import { cardsOfChat } from "../../../shared/board";
@@ -25,7 +26,7 @@ function ChatPane({ session }: { session: SessionState }) {
   const expandAll = useApp((state) => state.expandAll);
   const browserOpen = useApp((state) => state.pane.open);
   const inset = useApp((state) => state.sidebar.collapsed);
-  const kanban = useFeature("kanban");
+  const kanban = useFeature("kanban") && !isChatDir(session.cwd, window.studio.chatDir);
   const projects = useApp((state) => state.projects);
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
@@ -90,7 +91,7 @@ function ChatPane({ session }: { session: SessionState }) {
       </header>
       {session.phase === "exited" && <ExitBanner session={session} />}
       <ChatSubagents session={session}>
-        <Transcript session={session} earlier={earlierTurns(session)} projectPicker={{ projects, onPick: (cwd) => moveDraft(session, cwd), onBrowse: () => void window.studio.pickFolder().then((cwd) => cwd && moveDraft(session, cwd)) }} />
+        <Transcript session={session} earlier={earlierTurns(session)} projectPicker={{ projects, chatDir: window.studio.chatDir, onPick: (cwd) => moveDraft(session, cwd), onBrowse: () => void window.studio.pickFolder().then((cwd) => cwd && moveDraft(session, cwd)) }} />
       </ChatSubagents>
       <Composer handle={session.handle} />
     </div>

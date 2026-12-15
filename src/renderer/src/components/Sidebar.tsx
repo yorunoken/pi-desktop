@@ -1,4 +1,5 @@
-import { Angry, Copy, Ellipsis, Eye, EyeOff, Folder, FolderOpen, GitPullRequest, MessagesSquare, Network, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Settings, SquareKanban, SquarePen, Trash2, X } from "./icons";
+import { isChatDir } from "../../../shared/paths";
+import { Angry, ChevronDown, ChevronUp, Copy, Ellipsis, Eye, EyeOff, Folder, FolderOpen, GitPullRequest, MessagesSquare, Network, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Settings, SquareKanban, SquarePen, Trash2, X } from "./icons";
 import { NavRow, RAIL_FADE, SIDEBAR_RAIL } from "./SidebarRow";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { cardOfChat, projectOf } from "../../../shared/board";
@@ -40,6 +41,9 @@ import { UpdateRow } from "./Update";
 import { SubagentTree, TreeToggle, useTreeOpen } from "./Subagents";
 import { isActive, liveSubagents } from "../../../shared/subagents";
 
+// Linux has a native title bar, so the toggle and wordmark share the navigation rows' columns.
+const LINUX = navigator.userAgent.includes("Linux");
+const RECENT_PROJECTS = 5;
 const SESSIONS_PER_PROJECT = 6;
 /** How many more chats each "Show more" reveals in a project. */
 const SESSIONS_PAGE = 10;
@@ -69,10 +73,11 @@ export function Sidebar() {
   const pinned = usePinnedProjects();
   const hidden = useHiddenProjects();
   const pinnedChats = usePinnedChats();
+  const [showAll, setShowAll] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [dragging, setDragging] = useState(false);
   const { open: openMenu, menu } = useContextMenu();
-  const home = window.studio.homeDir;
+  const { homeDir: home, chatDir } = window.studio;
   // You are in an empty new chat: highlight "New chat" instead of a row.
   const activeChat = active ? chats.find((chat) => chat.handle === active) : undefined;
   const activeCwd = activeChat && projectOf(activeChat.cwd);
@@ -80,12 +85,20 @@ export function Sidebar() {
 
   const all = useMemo(() => projectViews(projects, chats, pinned, hidden, pinnedChats), [projects, chats, pinned, hidden, pinnedChats]);
   // Hidden projects come last and only show while you ask for them.
-  const hiddenCount = all.filter((group) => group.hidden).length;
+  const folders = all.filter((group) => group.cwd !== home && !isChatDir(group.cwd, chatDir));
+  const listed = folders.filter((group) => !group.hidden);
+  const hiddenCount = folders.length - listed.length;
+  const limit = listed.filter((group) => group.pinned).length + RECENT_PROJECTS;
+  const hasMore = listed.length > limit;
+  if (showAll && !hasMore) setShowAll(false);
   // Once nothing is hidden, the next project you hide leaves the list again.
   if (showHidden && !hiddenCount) setShowHidden(false);
-  const groups = showHidden ? all : all.filter((group) => !group.hidden);
-  const recentView = layout.view === "recent";
-  const recent = useMemo(() => (recentView ? recentRows(all) : []), [recentView, all]);
+  const visibleProjects = showAll ? listed : listed.slice(0, limit);
+  const groups = showHidden ? visibleProjects.concat(folders.filter((group) => group.hidden)) : visibleProjects;
+  const flat = layout.view !== "projects";
+  const recent = useMemo(() => layout.view === "chats"
+    ? recentRows(all.filter((group) => isChatDir(group.cwd, chatDir)))
+    : recentRows(all), [layout.view, all, chatDir]);
   const [recentShown, setRecentShown] = useState(RECENT_FIRST);
   const width = clampSidebarWidth(layout.width, window.innerWidth);
 
@@ -98,7 +111,7 @@ export function Sidebar() {
     if (!firstOpen.current.has(group.cwd)) firstOpen.current.set(group.cwd, index < 4 || group.cwd === activeCwd);
   });
   const isOpen = (cwd: string) => opened[cwd] ?? firstOpen.current.get(cwd) ?? false;
-  const visible = recentView
+  const visible = flat
     ? recent.slice(0, recentShown)
     : groups.flatMap((group) => (isOpen(group.cwd) ? group.rows.slice(0, shown[group.cwd] ?? SESSIONS_PER_PROJECT) : []));
   const numbered = visible.slice(0, 9);
@@ -143,7 +156,7 @@ export function Sidebar() {
       {/* Fixed inner width, so collapsing to the rail clips the sidebar instead of reflowing it: the icons stay put. */}
       <div className="flex h-full flex-col" style={{ width }}>
         {/* The toggle (SidebarToggle) sits over the start of this band, right of the traffic lights. */}
-        <div className={`drag titlebar flex shrink-0 items-center pr-[16px] pl-[calc(88px*var(--unzoom)+15px+0.75rem+8px)] ${RAIL_FADE}`}>
+        <div className={`drag titlebar flex shrink-0 items-center pr-[16px] ${LINUX ? "pl-[40px]" : "pl-[calc(88px*var(--unzoom)+15px+0.75rem+8px)]"} ${RAIL_FADE}`}>
           <span className="flex flex-1 items-baseline gap-1.5">
             <PignaMark className="text-[13px] font-semibold tracking-tight text-muted" />
             <span className="font-mono text-[10.5px] text-faint">{window.studio.version}</span>
@@ -155,7 +168,7 @@ export function Sidebar() {
         ) : (
           <>
             <div className="flex flex-col px-[8px] pb-2">
-              <NavRow icon={SquarePen} label="New chat" shortcut="⌘N" active={inDraft} onClick={newChat} />
+              <NavRow icon={SquarePen} label="New chat" shortcut={LINUX ? "Ctrl+N" : "⌘N"} active={inDraft && isChatDir(activeCwd, chatDir)} onClick={newChat} />
               {features.kanban && <NavRow icon={SquareKanban} label="Kanban" shortcut="⌘⇧K" active={page?.kind === "kanban"} onClick={() => page?.kind !== "kanban" && showPage("kanban", page?.cwd)} />}
               {features.laments && (
                 <NavRow
@@ -194,17 +207,17 @@ export function Sidebar() {
               )}
             </div>
 
-            <div className={`group/projects flex items-center gap-3 px-[16px] pt-2 pb-1 ${RAIL_FADE}`} inert={layout.collapsed}>
-              {(["projects", "recent"] as const).map((view) => (
+            <div className={`group/projects flex items-center gap-2 px-[16px] pt-2 pb-1 ${RAIL_FADE}`} inert={layout.collapsed}>
+              {(["chats", "projects", "recent"] as const).map((view) => (
                 <button
                   key={view}
                   type="button"
                   aria-pressed={layout.view === view}
-                  title={view === "projects" ? "Chats grouped by project" : "Every project's chats, by your latest message"}
-                  onClick={() => setSidebar({ view })}
+                  title={view === "chats" ? "Chats outside projects" : view === "projects" ? "Chats grouped by project" : "All recent chats"}
+                  onClick={() => { setRecentShown(RECENT_FIRST); setSidebar({ view }); }}
                   className={`text-[13.5px] font-medium ${layout.view === view ? "text-muted" : "text-faint/70 hover:text-muted"}`}
                 >
-                  {view === "projects" ? "Projects" : "Recent"}
+                  {view === "chats" ? "Chats" : view === "projects" ? "Projects" : "Recent"}
                 </button>
               ))}
               <span className="flex-1" />
@@ -218,15 +231,15 @@ export function Sidebar() {
               </button>
             </div>
             <nav className={`min-h-0 flex-1 overflow-y-auto px-[8px] pb-4 ${RAIL_FADE}`} inert={layout.collapsed}>
-              {recentView && (
+              {flat && (
                 <div className="flex flex-col">
                   {visible.map((row) => (
                     <SessionRow
                       key={row.key}
                       row={row}
-                      project={baseName(projectOf(row.live?.cwd ?? row.summary?.cwd ?? "")) || "/"}
+                      project={layout.view === "recent" && !isChatDir(row.live?.cwd ?? row.summary?.cwd, chatDir) ? baseName(projectOf(row.live?.cwd ?? row.summary?.cwd ?? "")) || "/" : undefined}
                       active={row.live?.handle === active && active !== undefined}
-                      kanban={features.kanban}
+                      kanban={features.kanban && !isChatDir(row.live?.cwd ?? row.summary?.cwd, chatDir)}
                       digit={hints ? digits.get(row.key) : undefined}
                       onMenu={openMenu}
                     />
@@ -245,7 +258,7 @@ export function Sidebar() {
                   </div>
                 </div>
               )}
-              {!recentView && groups.map((group) => (
+              {!flat && groups.map((group) => (
                 <ProjectSection
                   key={group.cwd}
                   group={group}
@@ -260,7 +273,18 @@ export function Sidebar() {
                   onMenu={openMenu}
                 />
               ))}
-              {!recentView && hiddenCount > 0 && (
+              {!flat && hasMore && (
+                <button
+                  type="button"
+                  aria-expanded={showAll}
+                  onClick={() => setShowAll(!showAll)}
+                  className="flex h-[32px] w-full items-center gap-[8px] rounded-lg px-[8px] text-left text-[13px] text-faint hover:bg-raised/50 hover:text-muted"
+                >
+                  <span className="grid w-[16px] shrink-0 place-items-center">{showAll ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
+                  {showAll ? "Show fewer projects" : "Show all projects"}
+                </button>
+              )}
+              {!flat && hiddenCount > 0 && (
                 <button type="button" onClick={() => setShowHidden(!showHidden)} className="flex h-[32px] w-full items-center gap-[8px] rounded-lg px-[8px] text-left text-[13px] text-faint hover:bg-raised/50 hover:text-muted">
                   <span className="grid w-[16px] shrink-0 place-items-center">{showHidden ? <EyeOff size={14} /> : <Eye size={14} />}</span>
                   <span>{showHidden ? "Leave out hidden projects" : `Show ${hiddenCount} hidden project${hiddenCount === 1 ? "" : "s"}`}</span>
@@ -298,7 +322,7 @@ export function SidebarToggle() {
   return (
     // Traffic lights sit at x=18..77 (y center 25) in screen px at every zoom; start one light-gap later so the spacing
     // reads as one row.
-    <div className="no-drag fixed top-0 left-[calc(88px*var(--unzoom))] z-40 flex min-h-[calc(50px*var(--unzoom))] items-center">
+    <div className={`no-drag fixed top-0 z-40 flex items-center ${LINUX ? "titlebar left-0 w-[48px] justify-center" : "left-[calc(88px*var(--unzoom))] min-h-[calc(50px*var(--unzoom))]"}`}>
       <IconButton title={collapsed ? "Show sidebar (⌘⇧S)" : "Hide sidebar (⌘⇧S)"} onClick={toggleSidebar}>
         {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
       </IconButton>
@@ -310,7 +334,7 @@ export function SidebarToggle() {
  * Left padding for the leftmost header while the sidebar is a rail: the toggle starts at 88 screen px and is a 15px icon
  * in 0.75rem of padding (it zooms), the header starts after the rail and its border, and the title keeps 20px from it.
  */
-export const COLLAPSED_INSET = `calc(88px * var(--unzoom) + 15px + 0.75rem + 20px - ${SIDEBAR_RAIL + 1}px)`;
+export const COLLAPSED_INSET = LINUX ? "1.25rem" : `calc(88px * var(--unzoom) + 15px + 0.75rem + 20px - ${SIDEBAR_RAIL + 1}px)`;
 
 /** projectViews builds new views each time it runs; a project whose rows show the same things is the same. */
 const sameGroup = (a: ProjectView, b: ProjectView): boolean =>

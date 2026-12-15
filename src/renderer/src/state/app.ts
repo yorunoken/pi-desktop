@@ -1,3 +1,4 @@
+import { isChatDir } from "../../../shared/paths";
 // App state and actions. Session state transitions live in shared/session-state.ts (pure); this module
 // owns side effects: IPC calls, toasts, lifecycle of pi processes, and project refreshes.
 import { lastExchange } from "../../../shared/autocomplete";
@@ -273,11 +274,14 @@ export function openSession(summary: Pick<SessionSummary, "path" | "cwd" | "titl
 }
 
 export function newSession(cwd: string): void {
+  if (isChatDir(cwd, studio().chatDir)) cwd = studio().chatDir;
+  if (cwd === studio().chatDir) setSidebar({ view: "chats" });
+  else if (store.get().sidebar.view === "chats") setSidebar({ view: "projects" });
   // Starting a chat in a hidden project shows it again.
   if (uiStore.get().hidden.includes(projectOf(cwd))) applyUi({ type: "unhide", cwd: projectOf(cwd) });
   const { active, sessions } = store.get();
   const current = active ? sessions[active] : undefined;
-  if (current && current.cwd === cwd && current.phase !== "exited" && isDraft(current)) {
+  if (current && (cwd === studio().chatDir ? isChatDir(current.cwd, cwd) : current.cwd === cwd) && current.phase !== "exited" && isDraft(current)) {
     activate(current.handle); // leaves a page
     prefill(current.handle, ""); // already in an empty chat here: just focus its composer
     removeComposerCard(current.handle); // a new chat is about no card
@@ -846,9 +850,7 @@ export function toggleSidebar(): void {
 }
 
 export function newChat(): void {
-  const { active, sessions } = store.get();
-  const cwd = active && sessions[active]?.cwd;
-  newSession((cwd && projectOf(cwd)) || studio().launchCwd || studio().homeDir);
+  newSession(studio().chatDir);
 }
 
 export function openLightbox(src: string | undefined, images?: string[]): void {
@@ -981,7 +983,7 @@ export function showPage(kind: Page, cwd?: string, card?: string): void {
   }
   const { active, sessions } = store.get();
   const chat = active && sessions[active]?.cwd;
-  const project = cwd ?? (chat && projectOf(chat)) ?? localStorage.getItem(PAGE_PROJECT) ?? (studio().launchCwd || studio().homeDir);
+  const project = cwd ?? (chat && !isChatDir(chat, studio().chatDir) ? projectOf(chat) : undefined) ?? localStorage.getItem(PAGE_PROJECT) ?? (studio().launchCwd || studio().homeDir);
   localStorage.setItem(PAGE_PROJECT, project);
   store.set((s) => ({ ...s, page: { kind, cwd: project, card } }));
 }
@@ -1022,7 +1024,7 @@ export function openSettings(section?: SettingsSection): void {
   }
   const { active, sessions } = store.get();
   const chat = active && sessions[active]?.cwd;
-  const cwd = current?.cwd ?? (chat ? projectOf(chat) : undefined) ?? localStorage.getItem(PAGE_PROJECT) ?? (studio().launchCwd || studio().homeDir);
+  const cwd = current?.cwd ?? (chat && !isChatDir(chat, studio().chatDir) ? projectOf(chat) : undefined) ?? localStorage.getItem(PAGE_PROJECT) ?? (studio().launchCwd || studio().homeDir);
   store.set((s) => ({ ...s, page: { kind: "settings", cwd, section: section ?? "general", back: current } }));
 }
 
@@ -1330,7 +1332,7 @@ export function boot(): void {
   studio().onSidebarToggle(toggleSidebar);
   studio().onPaletteToggle(() => togglePalette());
   studio().onPageToggle(togglePage);
-  studio().onOpenProject(newSession);
+  studio().onOpenProject((cwd) => newSession(cwd === studio().homeDir ? studio().chatDir : cwd));
   studio().onWindowFocus((focused) => {
     windowFocused = focused;
     syncViewing();
@@ -1382,11 +1384,14 @@ export function boot(): void {
 
 /** Start: rejoin the chats the host still runs (a reloaded window), then show a draft in the launch folder. */
 async function resume(): Promise<void> {
-  const cwd = studio().launchCwd || studio().homeDir;
+  const cwd = studio().launchCwd && studio().launchCwd !== studio().homeDir ? studio().launchCwd : studio().chatDir;
   const live = await studio().liveChats().catch((): AttentionSummary[] => []);
   await Promise.all(live.map((chat) => adopt(chat.handle)));
-  const draft = Object.values(store.get().sessions).find((s) => s.cwd === cwd && !s.atp && s.phase !== "exited" && isDraft(s));
-  if (draft) activate(draft.handle);
+  const draft = Object.values(store.get().sessions).find((s) => (cwd === studio().chatDir ? isChatDir(s.cwd, cwd) : s.cwd === cwd) && !s.atp && s.phase !== "exited" && isDraft(s));
+  if (draft) {
+    if (isChatDir(cwd, studio().chatDir)) setSidebar({ view: "chats" });
+    activate(draft.handle);
+  }
   else newSession(cwd);
 }
 

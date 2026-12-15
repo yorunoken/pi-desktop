@@ -1,9 +1,10 @@
 // Maps renderer handles to pi processes and forwards their records to the window.
 import { randomUUID } from "node:crypto";
-import { stat } from "node:fs/promises";
+import { mkdtemp, rmdir, stat } from "node:fs/promises";
 import { availableParallelism, loadavg } from "node:os";
-import { basename, dirname, isAbsolute } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { type AtpSession, isPlanPath } from "../shared/atp";
+import { isChatDir } from "../shared/paths";
 import { projectOf } from "../shared/board";
 import { jsonBytes } from "../shared/chat-page";
 import { type Actor, actorOf, type AttentionSummary, type ChatSnapshot, type ClientPresence, type DialogOutcome, type GlobalEvent, type HostCtx, HostError, type HostEvent, isAllowedRpc, type QueueEdit } from "../shared/host-api";
@@ -11,7 +12,7 @@ import type { OpenSessionRequest, OpenSessionResult } from "../shared/ipc";
 import { answersFrom, type AskQuestion, type AskResult, defaultAnswers } from "../shared/ask";
 import { DIALOG_METHODS, type ExtensionUiResponse, type RpcCommand, type RpcOutput, RpcResponse, RpcSessionState, type SessionEntry } from "../shared/protocol";
 import { type Feature, yoloOption } from "../shared/settings";
-import { attention, createSession, hydrate, isDisposable, isListed, type Item, leanRecord, reduceHostEvent, runOutcome, type RunOutcome, type SessionState } from "../shared/session-state";
+import { attention, createSession, hydrate, isDisposable, isDraft, isListed, type Item, leanRecord, reduceHostEvent, runOutcome, type RunOutcome, type SessionState } from "../shared/session-state";
 import { applyQueueOp, type Queues } from "../shared/queue";
 import { turnOutline } from "../shared/turn-outline";
 import { atpSkills, librarianPath } from "./atp";
@@ -235,6 +236,7 @@ export class SessionHost {
     private readonly features: () => Promise<SessionFeatures> = async () => NONE,
     /** The yolo setting, read at each approval: on, an approval is allowed without a card (`autoApprove`). */
     private readonly yolo: () => boolean = () => false,
+    private readonly chatDir?: string,
   ) {
     this.idleCheck = setInterval(() => this.stopIdle(), IDLE_CHECK_MS);
     this.idleCheck.unref?.();
@@ -312,7 +314,8 @@ export class SessionHost {
    * The caller gets a lease: `client` (attach/detach) or `hold` (released by `release`).
    */
   async open(request: OpenSessionRequest, lease?: { client?: ClientPresence; hold?: string }, page?: ChatPage): Promise<OpenSessionResult> {
-    const { cwd, sessionPath, atp } = request;
+    const { sessionPath, atp } = request;
+    let { cwd } = request;
     const existing = sessionPath ? this.byFile.get(sessionPath) : undefined;
     if (existing && this.live.has(existing)) return this.join(existing, lease, page);
     if (request.handle !== undefined && (!HANDLE.test(request.handle) || this.live.has(request.handle))) throw new Error("invalid session handle");
@@ -337,6 +340,9 @@ export class SessionHost {
     const handlers = this.rpcHandlers(handle, tag, () => pi, () => abandoned);
     // A New chat takes the spare pi, booted already, when it was started as this chat's would be.
     const spare = sessionPath || atp ? undefined : await this.takeSpare(cwd, trust, features);
+    if (!sessionPath && !atp && cwd === this.chatDir) {
+      cwd = spare?.cwd ?? await mkdtemp(join(cwd, "chat-"));
+    }
     if (spare) {
       this.bridge.rename(spare.handle, handle);
       log.info(spare.tag, `adopted by ${tag}, warm for ${Math.round((Date.now() - spare.since) / 1000)} s`);
@@ -368,7 +374,7 @@ export class SessionHost {
       log.info(tag, `ready in ${Date.now() - started} ms  (${response.data.model?.provider}/${response.data.model?.id}, ${response.data.thinkingLevel})${spare ? "  spare" : ""}`);
       this.push(handle, [{ kind: "ready", state: response.data }]);
       // The next New chat in this folder will want a pi too: start one while nobody waits on it.
-      if (lease?.client && !atp) this.planSpare(cwd);
+      if (lease?.client && !atp) this.planSpare(this.chatDir && isChatDir(cwd, this.chatDir) ? this.chatDir : cwd);
     });
 
     const reading = Date.now();
@@ -445,6 +451,7 @@ export class SessionHost {
     for (const listener of this.exitListeners) listener(handle);
     this.push(handle, [{ kind: "exit", ...exit }]);
     const gone = this.live.get(handle);
+    if (gone && isDraft(gone.state)) this.discardEmptyDraft(gone.cwd);
     if (gone?.state.sessionPath && this.byFile.get(gone.state.sessionPath) === handle) this.byFile.delete(gone.state.sessionPath);
     this.live.delete(handle);
     this.summaries.delete(handle);
@@ -760,6 +767,10 @@ export class SessionHost {
 
   // ── Spare pi ─────────────────────────────────────────────────────────────────
 
+  private discardEmptyDraft(cwd: string): void {
+    if (cwd !== this.chatDir && isChatDir(cwd, this.chatDir)) void rmdir(cwd).catch(() => {});
+  }
+
   /** Start a spare pi for `cwd` in SPARE_DELAY_MS, unless another chat asks for one first. */
   private planSpare(cwd: string): void {
     if (this.closing) return;
@@ -777,11 +788,19 @@ export class SessionHost {
     const turn = ++this.spareTurn;
     const full = [...this.live.values()].filter((chat) => this.idle(chat)).length >= IDLE_KEPT;
     if (this.closing || full || busy()) return void this.retireSpare(full ? `${IDLE_KEPT} idle chats` : "machine busy");
+    if (cwd === this.chatDir) {
+      if (this.spare && isChatDir(this.spare.cwd, this.chatDir)) return;
+      try {
+        cwd = await mkdtemp(join(cwd, "chat-"));
+      } catch {
+        return;
+      }
+    }
     const trust = await this.trustOf(cwd).catch(() => undefined);
     const features = await this.features().catch(() => NONE);
     const inputs = await piInputs(cwd);
     await this.bridge.start();
-    if (turn !== this.spareTurn) return;
+    if (turn !== this.spareTurn) return this.discardEmptyDraft(cwd);
     const current = this.spare;
     const why = current && (current.cwd === cwd ? stale(current, trust, JSON.stringify(features), inputs) : "another folder");
     if (current && !why) return;
@@ -801,8 +820,9 @@ export class SessionHost {
   /** The spare, for a New chat in `cwd` that would start the same pi; a stale one stops instead. */
   private async takeSpare(cwd: string, trust: boolean | undefined, features: SessionFeatures): Promise<Spare | undefined> {
     const spare = this.spare;
-    if (spare?.cwd !== cwd) return undefined;
-    const inputs = await piInputs(cwd);
+    if (!spare) return undefined;
+    if (cwd === this.chatDir ? !isChatDir(spare.cwd, this.chatDir) : spare.cwd !== cwd) return undefined;
+    const inputs = await piInputs(spare.cwd);
     if (this.spare !== spare) return undefined;
     const why = stale(spare, trust, JSON.stringify(features), inputs);
     if (why) return void this.retireSpare(why);
@@ -820,7 +840,7 @@ export class SessionHost {
     clearTimeout(spare.timer);
     this.bridge.unregister(spare.handle);
     log.info(spare.tag, `spare- ${reason}`);
-    return spare.pi.close();
+    return spare.pi.close().finally(() => this.discardEmptyDraft(spare.cwd));
   }
 
   /** The directory a live chat runs in (its worktree for worktree chats). */
