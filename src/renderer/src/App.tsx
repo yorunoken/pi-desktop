@@ -193,16 +193,16 @@ function RebuiltNotice() {
     <div className="pointer-events-auto flex items-start gap-2.5 rounded-xl border border-line-strong bg-panel px-3 py-2.5 text-[12.5px] text-fg shadow-[0_12px_40px_-12px_rgb(0_0_0/0.5)]">
       <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warn" />
       <div className="min-w-0">
-        <p>pi-gna was rebuilt after it started. This window has the new build but the app behind it does not, so new features fail until you restart.</p>
+        <p>Pi Desktop was rebuilt after it started. This window has the new build but the app behind it does not, so new features fail until you restart.</p>
         {manual ? (
-          <p className="mt-1.5 text-muted">Quit pi-gna (⌘Q) and start it again.</p>
+          <p className="mt-1.5 text-muted">Quit Pi Desktop (⌘Q) and start it again.</p>
         ) : (
           <button
             type="button"
             onClick={() => void window.studio.relaunch().catch(() => setManual(true))}
             className="mt-2 rounded-lg border border-line-strong px-2.5 py-1 text-[12px] hover:bg-raised"
           >
-            Restart pi-gna (running chats stop)
+            Restart Pi Desktop (running chats stop)
           </button>
         )}
       </div>

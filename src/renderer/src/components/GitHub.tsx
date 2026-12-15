@@ -237,7 +237,7 @@ export function GithubPage({ page }: { page: PageState }) {
                 type="button"
                 title={
                   project.account
-                    ? `pi-gna reads ${project.repo.repo} as ${project.account.login}: ${ACCOUNT_REASONS[project.account.reason]}. Choose another account.`
+                    ? `Pi Desktop reads ${project.repo.repo} as ${project.account.login}: ${ACCOUNT_REASONS[project.account.reason]}. Choose another account.`
                     : "Choose the account to read the repository as"
                 }
                 onClick={(event) => {

@@ -92,6 +92,9 @@ if (process.env.PIGNA_USER_DATA) {
 } else {
   adoptProfile("pi studio", "pi-studio-browser");
 }
+// Keep the original profile and application ID when changing the display name.
+app.setPath("userData", app.getPath("userData"));
+app.setName("Pi Desktop");
 const chatDir = join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "pi-desktop", "chats");
 mkdirSync(chatDir, { recursive: true, mode: 0o700 });
 // The browser pane's cookies would otherwise be encrypted with a key in the login keychain ("pi-gna Safe Storage"),
@@ -271,12 +274,12 @@ const threadSources = {
   live: () => host.attentionAll(),
   read: readActiveBranch,
   deliver: async (thread: { path: string; cwd: string }, message: string, mode: "steer" | "followUp") => {
-    if (!chatTasks) throw new Error("pi-gna is still starting; try again in a moment");
+    if (!chatTasks) throw new Error("Pi Desktop is still starting. Try again in a moment.");
     return chatTasks.message(thread, message, mode);
   },
   // thread_new: like a task's chat, held until its first run ends, on the default model.
   start: async ({ cwd, name, message }: { cwd: string; name: string; message: string }) => {
-    if (!chatTasks) throw new Error("pi-gna is still starting; try again in a moment");
+    if (!chatTasks) throw new Error("Pi Desktop is still starting. Try again in a moment.");
     const { handle, failed } = await chatTasks.launch({ cwd, name, prompt: message });
     if (failed) throw new Error(`the new thread did not start: ${failed}`);
     return host.identify(handle);
@@ -297,7 +300,7 @@ const computerAgent = new ComputerAgent(
     chatName: (handle) => host.chatName(handle),
     abort: (handle) => host.command(handle, { type: "abort" }),
   },
-  { ownNames: [app.getName(), app.getName().replace(/\.dev$/i, "")] },
+  { ownNames: ["pi-gna", app.getName(), app.getName().replace(/\.dev$/i, "")] },
 );
 bridge.route("/computer", computerRoute(() => computerAgent));
 const computerPreviews = new ComputerPreviews((handle) => computerAgent.preview(handle), shrinkWith(nativeImage));
@@ -352,7 +355,7 @@ const autocomplete = new Autocomplete({
 const dictation = new Dictation({
   dir: join(app.getPath("userData"), "dictation"),
   fetch: (url, init) => net.fetch(url, init),
-  fork: (env) => utilityProcess.fork(join(import.meta.dirname, "dictation-worker.js"), [], { env: { ...process.env, ...env }, serviceName: "pi-gna Dictation" }),
+  fork: (env) => utilityProcess.fork(join(import.meta.dirname, "dictation-worker.js"), [], { env: { ...process.env, ...env }, serviceName: "Pi Desktop Dictation" }),
   onStatus: (status) => send(IPC.dictationChanged, status),
 });
 // Voice calls: GPT-Live in the window over WebRTC; main holds the key and answers the call's hand-offs.
@@ -368,7 +371,7 @@ const voice = new Voice({
         read: readActiveBranch,
         model: async () => taskModel(await settings.get(), "voice"),
         useModel: (handle, model) => {
-          if (!chatTasks) throw new Error("pi-gna is still starting; try again in a moment");
+          if (!chatTasks) throw new Error("Pi Desktop is still starting. Try again in a moment.");
           return chatTasks.useModel(handle, model);
         },
       },
@@ -389,6 +392,8 @@ function createWindow(): void {
   );
   window = new BrowserWindow({
     ...initial.bounds,
+    title: "Pi Desktop",
+    icon: onDisk("resources", "icon.png"),
     minWidth: 760,
     minHeight: 520,
     show: false,
@@ -715,7 +720,7 @@ function confirmQuit(): boolean {
     buttons: ["Quit", "Cancel"],
     defaultId: 1,
     cancelId: 1,
-    message: "Quit pi-gna?",
+    message: "Quit Pi Desktop?",
     detail: `${running} chat${running === 1 ? " is" : "s are"} still running, and remote access stops. Close the window instead to keep serving.`,
   });
   return choice === 0;

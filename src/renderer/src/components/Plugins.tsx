@@ -65,7 +65,7 @@ export function PluginsSection({ cwd, simple = false }: { cwd: string; simple?: 
           <p className="selectable break-words">
             <CodeText text={state.error} />
           </p>
-          <p className="mt-1 text-muted">pi-gna changes plugins with the pi on your PATH, the one its chats run.</p>
+          <p className="mt-1 text-muted">Pi Desktop changes plugins with the pi on your PATH, the one its chats run.</p>
         </div>
         <Button onClick={plugins.reload}>Try again</Button>
       </div>
@@ -243,7 +243,7 @@ function Discover({ plugins, query, onManage, simple = false }: { plugins: Plugi
         <section>
           <h2 className="mb-1 text-[13px] font-medium text-fg">Packages</h2>
           <p className="mb-2.5 text-[12px] leading-relaxed text-faint">
-            pi packages at a version pi-gna has checked, installed with npm the way <Code>pi install</Code> does. A package runs code on this Mac.
+            pi packages at a version Pi Desktop has checked, installed with npm the way <Code>pi install</Code> does. A package runs code on this Mac.
           </p>
           <CardGrid
             entries={packages}
@@ -283,7 +283,7 @@ function Recommended({ plugins, added, simple }: { plugins: Plugins; added: (ent
       key: "guide",
       label: simple ? "Working habits" : "AGENTS.md",
       done: guide,
-      title: guide ? "You have a global AGENTS.md; the setup leaves it alone." : "Writes pi-gna's working guidelines to ~/.pi/agent/AGENTS.md, which pi reads in every chat. Edit it freely.",
+      title: guide ? "You have a global AGENTS.md; the setup leaves it alone." : "Writes Pi Desktop's working guidelines to ~/.pi/agent/AGENTS.md, which pi reads in every chat. Edit it freely.",
     },
   ];
   const pending = items.filter((item) => !item.done).length;
@@ -310,8 +310,8 @@ function Recommended({ plugins, added, simple }: { plugins: Plugins; added: (ent
       </div>
       <p className="mb-2.5 text-[12px] leading-relaxed text-faint">
         {simple
-          ? "What pi-gna is made with: faster search, helpers that work side by side, the web, images, and good working habits."
-          : "The setup pi-gna is made with, in one go: what is missing gets installed or turned on, and nothing you already chose is changed."}
+          ? "What Pi Desktop is made with: faster search, helpers that work side by side, the web, images, and good working habits."
+          : "The setup Pi Desktop is made with, in one go: what is missing gets installed or turned on, and nothing you already chose is changed."}
       </p>
       <div className="flex flex-wrap gap-1.5">
         {items.map((item) => (

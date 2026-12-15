@@ -56,19 +56,19 @@ export function RemoteSection() {
   return (
     <>
       <Card>
-        <Row title="Remote access" about="While on, closing the window hides it and pi-gna keeps running, so your phone can still reach it. Quit from the menu to stop.">
+        <Row title="Remote access" about="While on, closing the window hides it and Pi Desktop keeps running, so your phone can still reach it. Quit from the menu to stop.">
           <Switch on={remote.enabled} onChange={(on) => void attempt(() => (on ? window.studio.remote.enable() : window.studio.remote.disable()))} />
         </Row>
         <Row title="Port" about="Listens on 127.0.0.1 only; Tailscale serve forwards to it.">
           <NumberField value={remote.port} min={1024} max={65535} onCommit={(port) => void applySettings({ type: "remotePort", port })} />
         </Row>
-        <Row title="Open at login" about="Start pi-gna when you log in to this Mac.">
+        <Row title="Open at login" about="Start Pi Desktop when you log in to this Mac.">
           <Switch on={openAtLogin} onChange={(on) => void applySettings({ type: "openAtLogin", on })} />
         </Row>
       </Card>
 
       {status && (
-        <Card title="Status" note="pi-gna only reads Tailscale until you click Serve over Tailscale. It never turns on Funnel.">
+        <Card title="Status" note="Pi Desktop only reads Tailscale until you click Serve over Tailscale. It never turns on Funnel.">
           {remoteChecks(status).map((check) => (
             <Row key={check.label} title={check.label} about={check.detail}>
               {check.ok ? <Check size={14} className="text-ok" /> : <CircleAlert size={14} className="text-warn" />}
@@ -89,7 +89,7 @@ export function RemoteSection() {
         </Card>
       )}
 
-      <Card title="Keep awake" note="Keep awake prevents idle sleep only. A MacBook with its lid closed sleeps anyway, unless it is on power with an external display (clamshell mode). For use that does not depend on a laptop, run pi-gna on an always-on Mac.">
+      <Card title="Keep awake" note="Keep awake prevents idle sleep only. A MacBook with its lid closed sleeps anyway, unless it is on power with an external display (clamshell mode). For use that does not depend on a laptop, run Pi Desktop on an always-on Mac.">
         <Row title="Prevent idle sleep" about={status?.awake ? "Held now." : "Only while remote access is on."}>
           <Segmented value={remote.keepAwake} options={KEEP_AWAKE_MODES} labels={KEEP_AWAKE_LABELS} onChange={(mode) => void applySettings({ type: "keepAwake", mode })} />
         </Row>

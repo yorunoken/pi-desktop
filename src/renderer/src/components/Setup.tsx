@@ -1,21 +1,11 @@
 // The first-run Setup flow: a few animated steps in a modal that get pi installed and connected. It opens by itself
 // when pi is missing or broken, or on the first launch (until you close it once); Settings > General opens it again.
-// The first step asks who you are, the nerd 🤌 or the cool 🤌 (Settings.persona), and every later step speaks your
-// language: commands, versions and npm's log for the nerd, plain words and a friendly progress bar for the other.
 // It installs nothing behind your back: pi only with "Install pi", the rest is the Providers and Plugins sections.
 // The checks and the install live in a module store, so closing Setup mid-install and opening it again picks up.
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, ExternalLink, RotateCw, TriangleAlert, X } from "./icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Persona } from "../../../shared/settings";
 import { MIN_NODE, PI_INSTALL_COMMAND, PI_PACKAGE, piReady, type SetupStatus } from "../../../shared/setup";
-import bow from "../assets/setup/pigna-bow.webp";
-import conduct from "../assets/setup/pigna-conduct.webp";
-import cool from "../assets/setup/pigna-cool.webp";
-import hammer from "../assets/setup/pigna-hammer.webp";
-import joy from "../assets/setup/pigna-joy.webp";
-import nerd from "../assets/setup/pigna-nerd.webp";
-import plug from "../assets/setup/pigna-plug.webp";
-import shock from "../assets/setup/pigna-shock.webp";
 import { createStore, useStore } from "../lib/store";
 import { applySettings, newChat, remoteError, setOverlay, store, useApp } from "../state/app";
 import { CodeText } from "./CodeText";
@@ -206,7 +196,6 @@ function SetupDialog() {
           <PiStep persona={persona} />
         ) : step === "model" ? (
           <SectionStep
-            sprite={conduct}
             title={persona === "nerd" ? "Sign in to a provider" : "Give pi a brain"}
             about={
               persona === "nerd"
@@ -220,7 +209,6 @@ function SetupDialog() {
           </SectionStep>
         ) : step === "tools" ? (
           <SectionStep
-            sprite={plug}
             title={persona === "nerd" ? "Plugins & MCP servers" : "Superpowers"}
             optional
             about={
@@ -293,9 +281,9 @@ function Progress({ persona, index, onPick }: { persona: Persona; index: number;
 
 // ── Step 1: the nerd or the cool one ─────────────────────────────────────────
 
-const PERSONAS: Record<Persona, { sprite: string; title: string; about: string }> = {
-  nerd: { sprite: nerd, title: "I live in the terminal", about: "Show me the commands, versions and logs. I like to know what runs." },
-  cool: { sprite: cool, title: "I just want it to work", about: "No jargon please. Big buttons, plain words, done." },
+const PERSONAS: Record<Persona, { title: string; about: string }> = {
+  nerd: { title: "I live in the terminal", about: "Show me the commands, versions and logs. I like to know what runs." },
+  cool: { title: "I just want it to work", about: "No jargon please. Big buttons, plain words, done." },
 };
 
 function WhoStep({ persona, onChoose }: { persona: Persona; onChoose: (persona: Persona) => void }) {
@@ -303,7 +291,7 @@ function WhoStep({ persona, onChoose }: { persona: Persona; onChoose: (persona: 
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-6">
       {/* my-auto centers while it fits and scrolls from the top when it does not (justify-center would clip). */}
       <div className="my-auto flex flex-col items-center">
-        <h1 className="setup-rise text-center text-[24px] font-semibold tracking-tight text-fg">Ciao! Who's setting up pi today?</h1>
+        <h1 className="setup-rise text-center text-[24px] font-semibold tracking-tight text-fg">How much setup detail would you like?</h1>
         <p className="setup-rise mt-1.5 text-center text-[13px] text-muted" style={{ animationDelay: "60ms" }}>
           Pick one. Same pi either way, it only changes how much we tell you.
         </p>
@@ -318,10 +306,7 @@ function WhoStep({ persona, onChoose }: { persona: Persona; onChoose: (persona: 
               className={`setup-persona flex w-[230px] flex-col items-center rounded-2xl px-4 pt-4 pb-4 ${persona === id ? "picked" : ""}`}
               style={{ animationDelay: `${120 + i * 90}ms` }}
             >
-              <span className="setup-sprite-wrap flex h-[clamp(110px,24vh,190px)] items-end justify-center">
-                <img src={PERSONAS[id].sprite} alt="" draggable={false} className={`setup-sprite h-full w-auto object-contain ${id}`} />
-              </span>
-              <span className="mt-3 text-[14px] font-medium text-fg">{PERSONAS[id].title}</span>
+              <span className="text-[14px] font-medium text-fg">{PERSONAS[id].title}</span>
               <span className="mt-1 text-center text-[12px] leading-relaxed text-muted">{PERSONAS[id].about}</span>
             </button>
           ))}
@@ -333,7 +318,7 @@ function WhoStep({ persona, onChoose }: { persona: Persona; onChoose: (persona: 
 
 // ── Step 2: pi itself ────────────────────────────────────────────────────────
 
-const FUN_LINES = ["Pinching the fingers…", "Teaching pi some Italian…", "Unpacking the brain…", "Polishing the pigna…", "Almost there, promise…"];
+const FUN_LINES = ["Installing Pi…", "Setting up the coding agent…"];
 
 function PiStep({ persona }: { persona: Persona }) {
   const { status, checking, checkError, install } = useSetup((state) => state);
@@ -344,7 +329,6 @@ function PiStep({ persona }: { persona: Persona }) {
   const ready = status !== undefined && pi !== null && pi !== undefined && !broken;
   const needsNode = status !== undefined && pi === null && (!node?.ok || !status.npm);
   const celebrating = install.phase === "done" && ready && Date.now() - (install.doneAt ?? 0) < CELEBRATE_MS;
-  const sprite = install.phase === "running" ? hammer : install.phase === "failed" || needsNode || broken || checkError ? shock : ready ? joy : hammer;
   const title =
     install.phase === "running"
       ? "Installing pi"
@@ -374,26 +358,20 @@ function PiStep({ persona }: { persona: Persona }) {
       <div className="my-auto flex items-start justify-center gap-10">
         <div className="relative flex h-[clamp(120px,26vh,210px)] w-[clamp(110px,22vh,190px)] shrink-0 items-end justify-center">
           {celebrating && <Confetti />}
-          <img
-            key={sprite}
-            src={sprite}
-            alt=""
-            draggable={false}
-            className={`setup-pop h-full max-w-full object-contain ${install.phase === "running" ? "setup-hammer" : "setup-bob"}`}
-          />
+          <span aria-hidden className="self-center text-[96px] leading-none font-semibold text-fg">π</span>
         </div>
         <div className="min-w-0 max-w-[480px] flex-1">
           <h1 className="setup-rise text-[24px] font-semibold tracking-tight text-fg">{title}</h1>
           <p className="setup-rise mt-1.5 text-[13px] leading-relaxed text-muted" style={{ animationDelay: "60ms" }}>
             {nerdy ? (
               <>
-                pi-gna is a desktop UI for the pi coding agent: every chat is a <Mono>pi --mode rpc</Mono> child with your own pi config, found on your login
+                Pi Desktop is a desktop UI for the pi coding agent: every chat is a <Mono>pi --mode rpc</Mono> child with your own pi config, found on your login
                 shell's PATH.
               </>
             ) : ready ? (
               "All set: pi is on your Mac and ready to help."
             ) : (
-              "pi is the assistant that does the work. pi-gna is the window where you chat with it. pi needs a one-time install on your Mac."
+              "pi is the assistant that does the work. Pi Desktop is the window where you chat with it. pi needs a one-time install on your Mac."
             )}
           </p>
           <Checklist persona={persona} status={status} checking={checking} installing={install.phase === "running"} failed={install.phase === "failed"} />
@@ -401,7 +379,7 @@ function PiStep({ persona }: { persona: Persona }) {
             {install.phase === "running" ? (
               <Installing persona={persona} lines={install.lines} />
             ) : !status && checkError ? (
-              <Retry persona={persona} text={nerdy ? `Could not check: ${checkError}` : "pi-gna could not look around your Mac."} checking={checking} />
+              <Retry persona={persona} text={nerdy ? `Could not check: ${checkError}` : "Pi Desktop could not look around your Mac."} checking={checking} />
             ) : broken ? (
               <Broken persona={persona} error={broken} checking={checking} />
             ) : install.phase === "failed" && !ready ? (
@@ -424,7 +402,7 @@ function PiStep({ persona }: { persona: Persona }) {
             ) : ready && !status?.sdk ? (
               <Note>
                 {nerdy
-                  ? `pi runs, but pi-gna cannot find the ${PI_PACKAGE} package next to it (a wrapper script or PIGNA_PI_BIN?). Chats work; the next two steps need the package.`
+                  ? `pi runs, but Pi Desktop cannot find the ${PI_PACKAGE} package next to it (a wrapper script or PIGNA_PI_BIN?). Chats work; the next two steps need the package.`
                   : "pi works. A couple of extras could not be found, so the next two steps may not work; chats are fine."}
               </Note>
             ) : null}
@@ -560,7 +538,7 @@ function Broken({ persona, error, checking }: { persona: Persona; error: string;
         {nerdy ? (
           <CodeText text={`\`pi --version\` failed. Fix it in a terminal, for example by reinstalling with \`${PI_INSTALL_COMMAND}\`, then check again.`} />
         ) : (
-          "pi is on your Mac but would not start, so pi-gna cannot use it. Show the details to someone techy, or reinstall pi in Terminal; then check again."
+          "pi is on your Mac but would not start, so Pi Desktop cannot use it. Show the details to someone techy, or reinstall pi in Terminal; then check again."
         )}
       </Note>
       {nerdy ? (
@@ -634,7 +612,6 @@ function CheckAgain({ persona, checking }: { persona: Persona; checking: boolean
 // ── Steps 3 and 4: the Settings sections, framed ─────────────────────────────
 
 function SectionStep({
-  sprite,
   title,
   optional,
   about,
@@ -642,7 +619,6 @@ function SectionStep({
   status,
   children,
 }: {
-  sprite: string;
   title: string;
   optional?: boolean;
   about: string;
@@ -654,7 +630,6 @@ function SectionStep({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-4 px-8 pt-3 pb-3">
-        <img src={sprite} alt="" draggable={false} className="setup-pop setup-bob h-[84px] w-[84px] shrink-0 object-contain" />
         <div className="min-w-0">
           <h1 className="setup-rise flex items-center gap-2 text-[20px] font-semibold tracking-tight text-fg">
             {title}
@@ -675,7 +650,7 @@ function SectionStep({
                 ? "pi is not installed yet, so there is nothing to configure. Go back a step."
                 : "Install pi first (one step back), then come here."
               : persona === "nerd"
-                ? `This needs pi's package (${PI_PACKAGE}) next to the pi on your PATH; pi-gna could not find it. Use /login and pi config in a terminal instead.`
+                ? `This needs pi's package (${PI_PACKAGE}) next to the pi on your PATH; Pi Desktop could not find it. Use /login and pi config in a terminal instead.`
                 : "This part needs a piece of pi that could not be found. Chats still work; someone techy can set this up later."}
           </Note>
         )}
@@ -692,15 +667,15 @@ function DoneStep({ persona }: { persona: Persona }) {
       <div className="my-auto flex flex-col items-center text-center">
         <div className="relative flex h-[clamp(110px,24vh,180px)] items-end justify-center">
           <Confetti />
-          <img src={bow} alt="" draggable={false} className="setup-pop setup-bow h-full w-auto object-contain" />
+          <span aria-hidden className="self-center text-[96px] leading-none font-semibold text-fg">π</span>
         </div>
         <h1 className="setup-rise mt-5 text-[24px] font-semibold tracking-tight text-fg" style={{ animationDelay: "200ms" }}>
-          Pronto!
+          Pi Desktop is ready
         </h1>
         <p className="setup-rise mt-1.5 max-w-md text-[13px] leading-relaxed text-muted" style={{ animationDelay: "280ms" }}>
           {persona === "nerd" ? (
             <>
-              New chats run your pi with your config, in the project you open. Tip: <Mono>{README_FLAG}</Mono> adds <Mono>pi --pigna</Mono>, which opens pi-gna
+              Start a chat or choose a project. Both use your Pi settings. Tip: <Mono>{README_FLAG}</Mono> adds <Mono>pi --pigna</Mono>, which opens Pi Desktop
               from a terminal. Settings › General runs this setup again.
             </>
           ) : (

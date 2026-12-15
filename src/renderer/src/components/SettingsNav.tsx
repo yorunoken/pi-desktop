@@ -7,7 +7,7 @@ import { closeSettings, openSettings } from "../state/app";
 import { DigitHint, useCommandDigits } from "./primitives";
 import { NavRow, RAIL_FADE } from "./SidebarRow";
 
-type Group = "pi-gna" | "pi" | "Integrations";
+type Group = "Pi Desktop" | "pi" | "Integrations";
 
 export interface SectionInfo {
   id: SettingsSection;
@@ -22,19 +22,19 @@ export interface SectionInfo {
 }
 
 export const SECTIONS: SectionInfo[] = [
-  { id: "general", label: "General", icon: Settings2, group: "pi-gna", about: "pi-gna's version, and where pi keeps the settings this page changes.", keywords: "version update settings.json file folder setup onboarding install pi welcome first run" },
-  { id: "appearance", label: "Appearance", icon: Palette, group: "pi-gna", about: "How pi-gna looks.", keywords: "theme dark light system mode color colour palette primary secondary accent font typeface size wallpaper background backdrop empty state image logo project custom loop cycle rotate shuffle" },
-  { id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, group: "pi-gna", about: "Hold ⌘ anywhere to see ⌘1–⌘9 on the chats in the sidebar.", keywords: "keys hotkeys keyboard command" },
+  { id: "general", label: "General", icon: Settings2, group: "Pi Desktop", about: "Pi Desktop's version, and where pi keeps the settings this page changes.", keywords: "version update settings.json file folder setup onboarding install pi welcome first run" },
+  { id: "appearance", label: "Appearance", icon: Palette, group: "Pi Desktop", about: "How Pi Desktop looks.", keywords: "theme dark light system mode color colour palette primary secondary accent font typeface size wallpaper background backdrop empty state image logo project custom loop cycle rotate shuffle" },
+  { id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, group: "Pi Desktop", about: "Hold ⌘ anywhere to see ⌘1–⌘9 on the chats in the sidebar.", keywords: "keys hotkeys keyboard command" },
   {
     id: "usage",
     label: "Usage",
     icon: Layers,
-    group: "pi-gna",
-    about: "How pi and pi-gna were used on this Mac: tokens, estimated cost, models, projects, tools and agent health. Read from pi's session files; nothing leaves this Mac.",
+    group: "Pi Desktop",
+    about: "How pi and Pi Desktop were used on this Mac: tokens, estimated cost, models, projects, tools and agent health. Read from pi's session files; nothing leaves this Mac.",
     keywords: "tokens cost usage analytics stats models spend",
     wide: true,
   },
-  { id: "about", label: "About", icon: Info, group: "pi-gna", about: "Which pi-gna this is, where it comes from, and where to report a problem.", keywords: "version build electron chromium node license mit credits author github source code issues bug report release notes changelog twemoji" },
+  { id: "about", label: "About", icon: Info, group: "Pi Desktop", about: "Which Pi Desktop this is, where it comes from, and where to report a problem.", keywords: "version build electron chromium node license mit credits author github source code issues bug report release notes changelog" },
   {
     id: "providers",
     label: "Providers",
@@ -56,7 +56,7 @@ export const SECTIONS: SectionInfo[] = [
     label: "Models",
     icon: Cpu,
     group: "pi",
-    about: "The model new chats start on, and the models of the chats pi-gna starts itself.",
+    about: "The model new chats start on, and the models of the chats Pi Desktop starts itself.",
     keywords: "default model provider thinking level triage card atp orchestrator worker",
   },
   {
@@ -72,7 +72,7 @@ export const SECTIONS: SectionInfo[] = [
     label: "Import chats",
     icon: MessagesSquare,
     group: "pi",
-    about: "Bring the chats you had with Codex and Claude Code on this Mac into pi-gna. Each one lands in its project with its own date, and goes on like any chat.",
+    about: "Bring the chats you had with Codex and Claude Code on this Mac into Pi Desktop. Each one lands in its project with its own date, and goes on like any chat.",
     keywords: "import migrate codex claude code chats history sessions transcripts conversations openai anthropic move switch",
   },
   {
@@ -88,13 +88,13 @@ export const SECTIONS: SectionInfo[] = [
     label: "Remote access",
     icon: Smartphone,
     group: "Integrations",
-    about: "Serve pi-gna to your phone over Tailscale. Chats, tools and files stay on this Mac.",
+    about: "Serve Pi Desktop to your phone over Tailscale. Chats, tools and files stay on this Mac.",
     keywords: "iphone phone mobile tailscale remote keep awake sleep login lid clamshell port",
   },
   { id: "computer", label: "Computer use", icon: Monitor, group: "Integrations", about: navigator.userAgent.includes("Linux") ? "The computer_* tools: what pi may operate on this computer, and what the desktop must allow." : "The computer_* tools: what pi may operate on this Mac, and the macOS permissions they need.", keywords: "apps mac accessibility screen recording permissions always allowed denylist" },
 ];
 
-const GROUPS: Group[] = ["pi-gna", "pi", "Integrations"];
+const GROUPS: Group[] = ["Pi Desktop", "pi", "Integrations"];
 
 const matches = (section: SectionInfo, query: string): boolean => {
   const text = `${section.label} ${section.keywords}`.toLowerCase();

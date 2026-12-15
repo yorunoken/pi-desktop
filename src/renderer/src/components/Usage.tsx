@@ -19,7 +19,7 @@ import { ToolsPanel } from "./UsageTools";
 import { WindowsPanel } from "./UsageWindows";
 
 const RANGE_LABELS: Record<UsageRange, string> = { "7d": "7d", "14d": "14d", "30d": "30d", "90d": "90d", all: "All" };
-const SOURCE_LABELS: Record<UsageSource, string> = { pigna: "pi-gna", all: "All pi sessions" };
+const SOURCE_LABELS: Record<UsageSource, string> = { pigna: "Pi Desktop", all: "All pi sessions" };
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -164,7 +164,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 function Report({ report, pending, onProject }: { report: UsageReport; pending: boolean; onProject: (project: string) => void }) {
   if (report.totals.turns === 0) {
     return (
-      <Card title="Nothing to show yet" note="Widen the range, or pick All pi sessions to include the chats pi-gna did not start.">
+      <Card title="Nothing to show yet" note="Widen the range, or pick All pi sessions to include the chats Pi Desktop did not start.">
         <p className="px-3 py-3 text-[13px] text-muted">
           {report.meta.files === 0 ? "No session files found. pi writes one per chat." : "No turns in this range and source."}
         </p>

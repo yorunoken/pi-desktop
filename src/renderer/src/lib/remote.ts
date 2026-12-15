@@ -30,7 +30,7 @@ export function remoteChecks(status: RemoteStatus): RemoteCheck[] {
       ? { label: "HTTPS certificates", ok: true, detail: "Enabled for your tailnet" }
       : { label: "HTTPS certificates", ok: false, detail: "Needed for the phone app. Enable HTTPS under DNS in the Tailscale admin console.", fix: TAILSCALE_DNS },
     status.serve === "funnel_refused"
-      ? { label: "Funnel", ok: false, detail: "Funnel is on for this port, which is public. pi-gna will not serve until it is off: run `tailscale funnel --https=443 off`." }
+      ? { label: "Funnel", ok: false, detail: "Funnel is on for this port, which is public. Pi Desktop will not serve until it is off: run `tailscale funnel --https=443 off`." }
       : { label: "Funnel", ok: true, detail: "Off" },
   ];
 }

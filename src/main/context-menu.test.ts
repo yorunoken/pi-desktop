@@ -120,8 +120,8 @@ describe("contextMenuTemplate", () => {
   it("opens app window links outside or in the browser pane, and only copies other schemes", () => {
     const app = surface(false);
     const template = contextMenuTemplate(params({ linkURL: "https://pi.dev/docs" }), contents(), app);
-    expect(labels(template)).toEqual(["Open Link", "Open Link in pi-gna Browser", "—", "Copy Link"]);
-    click(template, "Open Link in pi-gna Browser");
+    expect(labels(template)).toEqual(["Open Link", "Open Link in Pi Desktop Browser", "—", "Copy Link"]);
+    click(template, "Open Link in Pi Desktop Browser");
     expect(app.openTab).toHaveBeenCalledWith("https://pi.dev/docs");
     expect(labels(contextMenuTemplate(params({ linkURL: "mailto:me@example.com" }), contents(), app))).toEqual(["Open Link", "—", "Copy Link"]);
     expect(labels(contextMenuTemplate(params({ linkURL: "javascript:alert(1)" }), contents(), app))).toEqual(["Copy Link"]);

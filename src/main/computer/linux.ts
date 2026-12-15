@@ -78,8 +78,8 @@ export const linuxDeps = (bundledDir: string, socketDir: string, env: LinuxEnv =
       [
         "[Desktop Entry]",
         "Type=Application",
-        "Name=pi-gna Computer Use",
-        "Comment=Lets pi-gna's Computer Use helper take window screenshots",
+        "Name=Pi Desktop Computer Use",
+        "Comment=Lets Pi Desktop's Computer Use helper take window screenshots",
         `Exec=${join(to, INTERPRETER)}`,
         "NoDisplay=true",
         "X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2",

@@ -11,7 +11,7 @@ type Pending = Exclude<UpdateState, { phase: "idle" }>;
 
 function summary(update: Pending): string {
   const { version } = update.release;
-  if (update.phase === "available") return `pi-gna ${version} is available`;
+  if (update.phase === "available") return `Pi Desktop ${version} is available`;
   if (update.phase === "downloading") return update.progress < 1 ? `Downloading ${version}… ${Math.round(update.progress * 100)}%` : `Checking ${version}…`;
   if (update.phase === "ready") return `Restart to update to ${version}`;
   return `Updating to ${version} failed`;
@@ -87,7 +87,7 @@ function UpdateDialogBody({ update }: { update: Pending }) {
         <header className="flex items-start gap-3 px-5 pt-4 pb-3">
           <ArrowUpCircle size={18} className="mt-0.5 shrink-0 text-accent" />
           <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] font-medium">pi-gna {release.version}</h2>
+            <h2 className="text-[15px] font-medium">Pi Desktop {release.version}</h2>
             <p className="mt-0.5 text-[12px] text-faint">
               You have {window.studio.version}
               {released && ` · released ${released}`} ·{" "}
@@ -116,7 +116,7 @@ function UpdateDialogBody({ update }: { update: Pending }) {
             )}
             {update.phase === "ready" && (
               <p className="text-muted">
-                Installs when you quit pi-gna.
+                Installs when you quit Pi Desktop.
                 {running > 0 && ` Restarting now stops ${running === 1 ? "the running chat" : `${running} running chats`}.`}
               </p>
             )}

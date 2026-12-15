@@ -83,7 +83,7 @@ export function weekHourRows(week: WeekHour, measure: Measure): number[][] {
 export const HOUR_LABELS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
 
 export const SURFACE_LABELS: Record<Surface, string> = {
-  "pigna-chat": "pi-gna chats",
+  "pigna-chat": "Pi Desktop chats",
   card: "Card worktrees",
   "atp-worker": "ATP workers",
   subagent: "Subagents",

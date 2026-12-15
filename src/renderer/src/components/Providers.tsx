@@ -81,7 +81,7 @@ export function ProvidersSection({ simple = false }: { simple?: boolean }) {
           <p className="selectable break-words">
             <CodeText text={state.error} />
           </p>
-          <p className="mt-1 text-muted">pi-gna signs in with the pi on your PATH, the one its chats run.</p>
+          <p className="mt-1 text-muted">Pi Desktop signs in with the pi on your PATH, the one its chats run.</p>
         </div>
         <Button onClick={reload}>Try again</Button>
       </div>
@@ -176,7 +176,7 @@ export function ProvidersSection({ simple = false }: { simple?: boolean }) {
           </div>
           {!simple && (
             <p className="mt-2 text-[12px] leading-relaxed text-faint">
-              A key in your shell's environment (say <span className="font-mono">ANTHROPIC_API_KEY</span>) works without saving it here; pi-gna reads the environment of your login shell.
+              A key in your shell's environment (say <span className="font-mono">ANTHROPIC_API_KEY</span>) works without saving it here; Pi Desktop reads the environment of your login shell.
             </p>
           )}
         </section>

@@ -135,7 +135,7 @@ function PiFileNote({ pi }: { pi: Pi }) {
         <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warn" />
         <div className="min-w-0">
           <p className="selectable break-words">{pi.state.problem}</p>
-          <p className="mt-1 text-muted">pi-gna changes nothing in it until it reads again.</p>
+          <p className="mt-1 text-muted">Pi Desktop changes nothing in it until it reads again.</p>
         </div>
       </div>
     );
@@ -159,7 +159,7 @@ function GeneralSection({ pi }: { pi: Pi }) {
   return (
     <>
       <Card>
-        <Row title="Version" about={update.phase === "idle" ? "pi-gna looks for a newer release at launch and every few hours (pi-gna > Check for Updates…)." : undefined}>
+        <Row title="Version" about={update.phase === "idle" ? "Pi Desktop looks for a newer release at launch and every few hours (Pi Desktop > Check for Updates…)." : undefined}>
           <span className="font-mono text-[12px] text-muted">{window.studio.version}</span>
           {update.phase !== "idle" && (
             <button type="button" onClick={() => showUpdate(true)} className="rounded-lg bg-accent px-2.5 py-1 text-[12px] font-medium text-white hover:opacity-90">
@@ -228,7 +228,7 @@ function AboutSection() {
       </div>
       <Card>
         <Row title="Runtime" about={<span className="selectable font-mono">{runtime}</span>}>
-          <Button onClick={() => void navigator.clipboard.writeText(`pi-gna ${window.studio.version} (${runtime})`).then(() => toast("Copied the versions"))}>Copy</Button>
+          <Button onClick={() => void navigator.clipboard.writeText(`Pi Desktop ${window.studio.version} (${runtime})`).then(() => toast("Copied the versions"))}>Copy</Button>
         </Row>
         <Row title="Release notes" about="What changed in each version.">
           <LinkButton url={`${REPO}/blob/main/CHANGELOG.md`} icon={BookOpen}>
@@ -245,14 +245,14 @@ function AboutSection() {
             Open an issue
           </LinkButton>
         </Row>
-        <Row title="pi" about="The coding agent pi-gna runs your chats on.">
+        <Row title="pi" about="The coding agent Pi Desktop runs your chats on.">
           <LinkButton url="https://pi.dev" icon={Globe}>
             pi.dev
           </LinkButton>
         </Row>
       </Card>
       <p className="text-[12px] leading-relaxed text-faint">
-        {license} License, © 2026 {author}. The 🤌 in the logo is Twemoji (CC-BY 4.0, © Twitter, Inc. and other contributors).
+        {license} License, © 2026 {author}.
       </p>
     </>
   );
@@ -271,10 +271,10 @@ function AppearanceSection({ cwd }: { cwd: string }) {
           <Segmented value={theme} options={THEMES} labels={THEME_LABELS} onChange={(next) => void applySettings({ type: "theme", theme: next })} />
         </Row>
       </Card>
-      <Card title="Wallpaper" note="Behind a new chat, above the composer. Each one is painted at dusk for the dark theme and by day for the light one.">
+      <Card title="Wallpaper" note="New chat backgrounds adapt to your light or dark theme.">
         <div className="grid grid-cols-4 gap-3 p-3">
           {WALLPAPERS.map((id) => {
-            const style = wallpaperStyle(id, true);
+            const style = wallpaperStyle(id);
             const on = id === wallpaper;
             return (
               <button key={id} type="button" aria-pressed={on} onClick={() => !on && void applySettings({ type: "wallpaper", wallpaper: id })} className="group flex flex-col gap-1.5 text-left">
@@ -378,7 +378,7 @@ function ModelsSection({ pi }: { pi: Pi }) {
         </Row>
       </Card>
       {tasks.length > 0 && (
-        <Card title="pi-gna's own work" note="For that work only: new chats keep your default. When pi does not have the model, a started chat runs on your default model.">
+        <Card title="Pi Desktop's own work" note="For that work only: new chats keep your default. When pi does not have the model, a started chat runs on your default model.">
           {tasks.map((task) => (
             <TaskRow key={task} task={task} />
           ))}
@@ -487,7 +487,7 @@ function VoiceRow() {
       title="Voice calls"
       about={
         <>
-          Talk to pi-gna about the project's chats: ask what they are doing, or tell one what to do next. OpenAI's GPT-Live holds the conversation (it
+          Talk to Pi Desktop about the project's chats: ask what they are doing, or tell one what to do next. OpenAI's GPT-Live holds the conversation (it
           listens while it talks, so you interrupt it by talking) and hands questions about your chats to a "Voice call" chat on the Voice calls model
           (Settings &gt; Models), which answers and passes requests on. Your voice goes to OpenAI on your own API key, $0.05 a minute; ChatGPT Pro
           includes monthly API credits.
@@ -513,7 +513,7 @@ function VoiceRow() {
                   </span>
                 </>
               ) : (
-                <span className="block text-muted">Set OPENAI_API_KEY in the environment pi-gna starts in, then Retry.</span>
+                <span className="block text-muted">Set OPENAI_API_KEY in the environment Pi Desktop starts in, then Retry.</span>
               )}
             </span>
           )}
@@ -606,7 +606,7 @@ function AgentSection({ pi }: { pi: Pi }) {
         {!navigator.userAgent.includes("Windows") && (
           <Row
             title="Keep chats running on restart"
-            about="Restart now (after an update) hands running chats to the new pi-gna instead of stopping them: a reply in progress goes on. Quitting still stops them. Applies to chats you open afterwards."
+            about="Restart now (after an update) hands running chats to the new Pi Desktop instead of stopping them: a reply in progress goes on. Quitting still stops them. Applies to chats you open afterwards."
           >
             <Switch on={keepChats} onChange={(on) => void applySettings({ type: "keepChatsOnRestart", on })} />
           </Row>

@@ -87,7 +87,7 @@ export function contextMenuTemplate(params: MenuParams, contents: MenuContents, 
     sections.push(
       surface.page
         ? [web(link) && { label: "Open Link in New Tab", click: () => surface.openTab(link) }, web(link) && { label: "Open Link in Default Browser", click: () => external(link) }]
-        : [/^(https?|mailto):/i.test(link) && { label: "Open Link", click: () => external(link) }, web(link) && { label: "Open Link in pi-gna Browser", click: () => surface.openTab(link) }],
+        : [/^(https?|mailto):/i.test(link) && { label: "Open Link", click: () => external(link) }, web(link) && { label: "Open Link in Pi Desktop Browser", click: () => surface.openTab(link) }],
       [{ label: "Copy Link", click: () => void clipboard.writeText(link) }],
     );
   }

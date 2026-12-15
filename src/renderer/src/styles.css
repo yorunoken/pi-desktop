@@ -1492,40 +1492,6 @@ code.hl span {
   box-shadow: 0 0 0 1px var(--accent);
   background: color-mix(in srgb, var(--panel) 70%, transparent);
 }
-.setup-sprite-wrap {
-  transform-origin: 50% 100%;
-}
-.setup-persona.picked .setup-sprite-wrap {
-  animation: setup-boing 520ms cubic-bezier(0.2, 0.9, 0.25, 1.4);
-}
-.setup-sprite {
-  transform-origin: 50% 100%;
-  filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.28));
-}
-.setup-persona.picked .setup-sprite.nerd {
-  animation: setup-nerd 1.6s ease-in-out infinite;
-}
-.setup-persona.picked .setup-sprite.cool {
-  animation: setup-cool 2.4s ease-in-out infinite;
-}
-/* Step 2. */
-.setup-pop.setup-bob {
-  animation:
-    setup-pop 520ms cubic-bezier(0.2, 0.9, 0.25, 1.4) both,
-    setup-bob 2.6s ease-in-out 520ms infinite;
-  transform-origin: 50% 100%;
-}
-.setup-pop {
-  animation: setup-pop 520ms cubic-bezier(0.2, 0.9, 0.25, 1.4) both;
-  transform-origin: 50% 100%;
-  filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.25));
-}
-.setup-pop.setup-hammer {
-  animation:
-    setup-pop 520ms cubic-bezier(0.2, 0.9, 0.25, 1.4) both,
-    setup-hammer 0.5s ease-in-out 520ms infinite;
-  transform-origin: 40% 100%;
-}
 .setup-check {
   border: 1px solid var(--line-strong);
 }
@@ -1564,15 +1530,6 @@ code.hl span {
   animation: setup-rise 360ms ease-out both;
 }
 
-/* Step 5: a bow, confetti, and the pi logo landing. */
-.setup-pop.setup-bow {
-  animation:
-    setup-pop 520ms cubic-bezier(0.2, 0.9, 0.25, 1.4) both,
-    setup-bow 2.2s ease-in-out 600ms infinite;
-}
-.setup-assemble {
-  animation: setup-boing 600ms cubic-bezier(0.2, 0.9, 0.25, 1.6) 120ms both;
-}
 .setup-confetti span {
   position: absolute;
   width: 8px;
@@ -1605,12 +1562,6 @@ code.hl span {
     transform: translateX(8%) translateY(6%) rotate(4deg);
   }
 }
-@keyframes setup-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.6) translateY(20px);
-  }
-}
 @keyframes setup-boing {
   0% {
     transform: scale(0.6);
@@ -1622,56 +1573,12 @@ code.hl span {
     transform: scale(0.96);
   }
 }
-@keyframes setup-bob {
-  50% {
-    transform: translateY(-6px) rotate(-1.5deg);
-  }
-}
-@keyframes setup-nerd {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  20% {
-    transform: rotate(-3deg) translateY(-3px);
-  }
-  40% {
-    transform: rotate(2deg);
-  }
-  60% {
-    transform: rotate(-2deg) translateY(-2px);
-  }
-}
-@keyframes setup-cool {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  50% {
-    transform: rotate(4deg) translateX(3px);
-  }
-}
-@keyframes setup-hammer {
-  50% {
-    transform: rotate(-4deg) translateY(-4px);
-  }
-}
 @keyframes setup-bar {
   from {
     transform: translateX(-100%);
   }
   to {
     transform: translateX(250%);
-  }
-}
-@keyframes setup-bow {
-  0%,
-  60%,
-  100% {
-    transform: rotate(0);
-  }
-  30% {
-    transform: rotate(-10deg) translateY(4px);
   }
 }
 @keyframes setup-confetti {
@@ -1695,16 +1602,9 @@ code.hl span {
   .setup-rise,
   .setup-row,
   .setup-persona,
-  .setup-persona .setup-sprite-wrap,
-  .setup-persona .setup-sprite,
-  .setup-bob,
-  .setup-pop,
-  .setup-hammer,
   .setup-check,
   .setup-bar::after,
   .setup-fun,
-  .setup-bow,
-  .setup-assemble,
   .setup-confetti span {
     animation: none !important;
   }

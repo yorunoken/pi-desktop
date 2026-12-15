@@ -3,20 +3,18 @@ import { WALLPAPERS } from "../../../shared/settings";
 import { loopWallpaper, nextWallpaper, wallpaperImages, wallpaperStyle } from "./wallpapers";
 
 describe("wallpapers", () => {
-  it("has a dusk and a day image, full size and as a thumbnail, for every wallpaper but none", () => {
+  it("has a dark and a light background, for every wallpaper but none", () => {
     for (const id of WALLPAPERS) {
       if (id === "none") continue;
-      for (const thumb of [false, true]) {
-        const images = wallpaperImages(id, thumb);
-        expect(images, `${id}${thumb ? " thumbnail" : ""}`).toBeDefined();
-        expect(images?.dusk).not.toBe(images?.day);
-      }
+      const images = wallpaperImages(id);
+      expect(images, id).toBeDefined();
+      expect(images?.dusk).not.toBe(images?.day);
     }
     expect(wallpaperImages("none")).toBeUndefined();
     expect(wallpaperStyle("none")).toBeUndefined();
   });
 
-  it("loops through every painted wallpaper, from the one picked", () => {
+  it("loops through every wallpaper, from the one picked", () => {
     const seen: string[] = [];
     let id = nextWallpaper("hokusai");
     for (let i = 0; i < WALLPAPERS.length - 1; i++, id = nextWallpaper(id)) seen.push(id);

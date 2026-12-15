@@ -1,6 +1,3 @@
-// The empty state's wallpapers (settings.wallpaper): Pigna, the mascot, painted into a famous painting, at dusk for
-// dark mode and by day for light mode, with small thumbnails for the picker in Settings. Files: assets/wallpapers/<id>-<dusk|day>.webp
-// (2560 × 1440) and thumbs/<id>-<dusk|day>.webp (480 × 270).
 import type { CSSProperties } from "react";
 import { type Wallpaper, WALLPAPERS } from "../../../shared/settings";
 
@@ -11,21 +8,15 @@ export const WALLPAPER_LABELS: Readonly<Record<Wallpaper, string>> = {
   none: "None",
 };
 
-const files = import.meta.glob<string>("../assets/wallpapers/**/*.webp", { eager: true, query: "?url", import: "default" });
-
-export interface WallpaperImages {
-  dusk: string;
-  day: string;
-}
-
-const images = (folder: string, id: Wallpaper): WallpaperImages | undefined => {
-  const dusk = files[`../assets/wallpapers/${folder}${id}-dusk.webp`];
-  const day = files[`../assets/wallpapers/${folder}${id}-day.webp`];
-  return dusk && day ? { dusk, day } : undefined;
+const backgrounds = {
+  monet: { dusk: "linear-gradient(170deg, #272840, #864958)", day: "linear-gradient(170deg, #d6e6fc, #ffd4b1)" },
+  vangogh: { dusk: "linear-gradient(140deg, #131934, #374376)", day: "linear-gradient(140deg, #c4cffb, #f1eaff)" },
+  hokusai: { dusk: "linear-gradient(155deg, #0c343a, #285876)", day: "linear-gradient(155deg, #c1ebe1, #c3dbf6)" },
 };
 
-/** A wallpaper's images, full size or as thumbnails; none for "none". */
-export const wallpaperImages = (id: Wallpaper, thumb = false): WallpaperImages | undefined => images(thumb ? "thumbs/" : "", id);
+export function wallpaperImages(id: Wallpaper) {
+  return id === "none" ? undefined : backgrounds[id];
+}
 
 const LOOP = "pigna:wallpaper-loop";
 
@@ -56,7 +47,7 @@ export function loopWallpaper(picked: Wallpaper, loop: boolean, storage: Pick<St
 }
 
 /** The CSS variables `.hero` and `.wallpaper-thumb` paint with (styles.css), which pick dusk or day by the appearance. */
-export function wallpaperStyle(id: Wallpaper, thumb = false): CSSProperties | undefined {
-  const found = wallpaperImages(id, thumb);
-  return found && ({ "--wallpaper-dusk": `url("${found.dusk}")`, "--wallpaper-day": `url("${found.day}")` } as CSSProperties);
+export function wallpaperStyle(id: Wallpaper): CSSProperties | undefined {
+  const found = wallpaperImages(id);
+  return found && ({ "--wallpaper-dusk": found.dusk, "--wallpaper-day": found.day } as CSSProperties);
 }

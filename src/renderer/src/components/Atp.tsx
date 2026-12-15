@@ -1126,7 +1126,7 @@ function Empty({ cwd, onNew }: { cwd: string; onNew: (skill: string) => void }) 
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-10 text-center">
       <Network size={32} className="text-faint" />
       <p className="max-w-lg text-[13px] leading-relaxed text-muted">
-        No ATP plans in {baseName(cwd) || "this project"}. An ATP plan breaks a big project into a graph of nodes; pi-gna runs them one at a time, each in a fresh
+        No ATP plans in {baseName(cwd) || "this project"}. An ATP plan breaks a big project into a graph of nodes; Pi Desktop runs them one at a time, each in a fresh
         worker chat that must finish, fail or split its node and commit it before the next one starts, so nothing gets skipped halfway.
       </p>
       <div className="flex gap-2">
@@ -1151,7 +1151,7 @@ function Unreadable({ file }: { file: AtpPlanFile }) {
     <div className="flex flex-1 flex-col items-center justify-center gap-2 px-10 text-center">
       <FileWarning size={28} className="text-bad" />
       <p className="selectable max-w-lg text-[12.5px] text-muted">
-        pi-gna cannot read <span className="font-mono">{tildify(file.path, window.studio.homeDir)}</span>: {file.error}
+        Pi Desktop cannot read <span className="font-mono">{tildify(file.path, window.studio.homeDir)}</span>: {file.error}
       </p>
     </div>
   );

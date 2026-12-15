@@ -1,3 +1,4 @@
+import { isChatDir } from "../../../shared/paths";
 // Settings > Appearance's custom theme (src/shared/themes.ts): fonts and colors for every project, and for the project
 // on screen also its own mode, wallpaper and logo. Each control sends a one-field patch; agents send the same ones with
 // set_theme.
@@ -116,7 +117,7 @@ export function ThemeEditor({ cwd }: { cwd: string }) {
     ...Object.keys(themes.projects),
     ...(current ? [current] : []),
     ...(project ? [project] : []),
-  ])].filter((path) => path !== window.studio.homeDir).sort((a, b) => baseName(a).localeCompare(baseName(b)) || a.localeCompare(b));
+  ])].filter((path) => path !== window.studio.homeDir && !isChatDir(path, window.studio.chatDir)).sort((a, b) => baseName(a).localeCompare(baseName(b)) || a.localeCompare(b));
   const scope: ThemeScope = project ? { project } : "global";
   const theme: ThemeSpec = scopeTheme(themes, scope);
   const set = (patch: unknown) => applyTheme({ type: "set", scope, patch });
