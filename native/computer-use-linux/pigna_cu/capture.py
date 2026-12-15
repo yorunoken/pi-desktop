@@ -55,8 +55,9 @@ def capture(bus: dbus.Bus, window_uuid: str) -> tuple[Image.Image, float]:
         os.close(read)
     data = b"".join(chunks)
     width, height, stride = int(meta["width"]), int(meta["height"]), int(meta["stride"])
-    # QImage formats 4-6 (RGB32, ARGB32, ARGB32 premultiplied) are B,G,R,A bytes on little-endian machines.
-    image = Image.frombuffer("RGBA", (width, height), data, "raw", "BGRA", stride, 1).convert("RGB")
+    # Qt's RGBX/RGBA8888 formats are byte-ordered. RGB32/ARGB32 are BGRA on little-endian hosts.
+    raw_mode = "RGBA" if int(meta["format"]) in (16, 17, 18) else "BGRA"
+    image = Image.frombuffer("RGBA", (width, height), data, "raw", raw_mode, stride, 1).convert("RGB")
     scale = min(1.0, MAX_WIDTH / max(width, 1))
     if scale < 1:
         image = image.resize((max(1, round(width * scale)), max(1, round(height * scale))), Image.LANCZOS)
