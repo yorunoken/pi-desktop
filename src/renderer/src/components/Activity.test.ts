@@ -96,6 +96,24 @@ describe("WorkAccordion", () => {
     expect(settled).toMatch(/<span class="text-muted group-hover:text-fg">Worked for [^<]+<\/span>/);
   });
 
+  it("folds the timeline into elapsed time when the answer arrives and can reopen it", () => {
+    const state = play([
+      { type: "agent_start" },
+      { type: "message_end", message: { role: "user", content: "go", timestamp: 1000 } },
+      { type: "message_end", message: assistant([{ type: "thinking", thinking: "Options" }, { type: "text", text: "Checking" }, call("c1", "bash", { command: "make" })]) },
+      ...done("c1", "bash"),
+      { type: "message_end", message: { ...assistant([{ type: "text", text: "Done." }]), stopReason: "stop", timestamp: 23000 } },
+    ]);
+    const run = createRunDeriver()(state).at(-1)!;
+    const render = () => renderToStaticMarkup(createElement(WorkAccordion, {
+      run, layout: layoutRun(run), cwd: "/repo", home: "/home", renderBlock: (block) => block.kind === "text" ? block.text : null,
+    })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    expanded[`work:${run.key}:working`] = true;
+    expect(render()).toBe("Worked for 22s");
+    expanded[`work:${run.key}:done`] = true;
+    expect(render()).toMatch(/Options.*Checking.*Ran make/);
+  });
+
   it("starts a running call's timeout pie empty, though the shared clock trails the call's start", () => {
     vi.useFakeTimers({ now: 1000 });
     clockFor(1000).read();

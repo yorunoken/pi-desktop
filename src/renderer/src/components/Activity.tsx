@@ -63,8 +63,8 @@ type ToolStep = Extract<Step, { kind: "tool" }>;
 
 /**
  * "Working for… / Worked for…" accordion above the final answer.
- * Keep tool calls and assistant updates in order when collapsed. Expand to see thinking
- * and the rest of the activity. A manual toggle applies only to the current phase.
+ * Show tools and updates while working. Once answered, fold the whole timeline
+ * into the elapsed time. A manual toggle applies only to the current phase.
  */
 export const WorkAccordion = memo(function WorkAccordion({
   run,
@@ -82,8 +82,12 @@ export const WorkAccordion = memo(function WorkAccordion({
   renderBlock: (block: Block) => ReactNode;
 }) {
   const { setExpanded } = useChatActions();
-  const open = useExpanded(`work:${run.key}:${layout.settled ? "done" : "working"}`);
-  const steps = layout.work.flatMap((block) => (block.kind === "activity" ? block.steps : []));
+  const key = `work:${run.key}:${layout.settled ? "done" : "working"}`;
+  const open = useExpanded(key);
+  const answered = layout.work.length > 0 && layout.settled && layout.final.some((block) => block.kind === "text");
+  const compact = answered && !open;
+  const working = run.live && !answered;
+  const steps = compact ? [] : layout.work.flatMap((block) => (block.kind === "activity" ? block.steps : []));
   const tools = steps.filter((step): step is ToolStep => step.kind === "tool");
   // Presentations are cached per call, so this only counts while one step streams.
   const summary = summarizeTools(
@@ -92,11 +96,11 @@ export const WorkAccordion = memo(function WorkAccordion({
       failed: step.run?.status === "error" && step.run.result !== undefined,
     })),
   );
-  const usingApp = run.live
+  const usingApp = working
     ? liveComputerApp(tools.map((step) => ({ name: step.call.name, arguments: step.call.arguments, running: step.argsStreaming || !step.run || step.run.status === "running" })))
     : undefined;
   const steers = steps.filter((step) => step.kind === "steer").length;
-  const toggle = () => setExpanded(`work:${run.key}:${layout.settled ? "done" : "working"}`, !open);
+  const toggle = () => setExpanded(key, !open);
   const started = layout.startedAt;
   const lastStep = steps.at(-1);
 
@@ -106,10 +110,10 @@ export const WorkAccordion = memo(function WorkAccordion({
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="group flex w-full items-center gap-2 border-b border-line pb-2 text-left text-[13.5px]"
+        className={`group flex items-center text-left text-[13.5px] ${compact ? "gap-1" : "w-full gap-2 border-b border-line pb-2"}`}
       >
-        {run.live && <PiSpinner size={14} />}
-        {run.live ? (
+        {working && <PiSpinner size={14} />}
+        {working ? (
           <WorkingFor since={started} />
         ) : (
           <span className="text-muted group-hover:text-fg">
@@ -127,7 +131,7 @@ export const WorkAccordion = memo(function WorkAccordion({
       </button>
 
       <div className="mt-3 flex flex-col gap-2.5 empty:hidden">
-        {layout.work.map((block) => {
+        {!compact && layout.work.map((block) => {
           if (block.kind === "activity") {
             const live = run.live && block === run.blocks.at(-1);
             const visible = open ? block.steps : block.steps.filter((step) => step.kind === "tool" || (live && step === lastStep && step.kind === "steer"));
