@@ -23,6 +23,14 @@ export function findPiSdk(bin: string, path = process.env.PATH ?? "", platform =
   let dir: string;
   try {
     dir = dirname(realpathSync(file));
+    // Pi's managed bin/pi is a shell launcher outside the active npm package.
+    const install = join(dirname(dir), "install");
+    if (existsSync(join(install, "managed-install.json"))) {
+      const version = readFileSync(join(install, "current-version"), "utf8").trim();
+      if (/^[a-zA-Z0-9_+-][a-zA-Z0-9_.+-]*$/.test(version)) {
+        dir = dirname(realpathSync(join(install, "releases", version, "node_modules", ".bin", "pi")));
+      }
+    }
   } catch {
     return undefined;
   }
