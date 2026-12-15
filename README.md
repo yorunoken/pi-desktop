@@ -12,7 +12,7 @@ It runs your installed Pi over RPC and uses your existing models, extensions, se
 - **Delete chat** moves the saved conversation to Trash after confirmation. Files in the working folder stay in place.
 - The transcript follows the bottom until you scroll up. Tool calls and intermediate replies stay visible when thinking is collapsed.
 
-## Run Pi Desktop from source
+## Install Pi Desktop on Linux
 
 Install Node 24, pnpm 10, Git, ripgrep and Pi 1.x. Make sure `pi` is on your PATH.
 
@@ -21,13 +21,13 @@ git clone https://github.com/yorunoken/pi-desktop.git
 cd pi-desktop
 pnpm install --frozen-lockfile
 node node_modules/electron/install.js
-pnpm build
-app="$PWD/bin/pi-gna.mjs"
-(cd "$HOME" && node "$app")
+pnpm run install:linux
 ```
 
-The last command starts Chat mode. Run `node "$app"` from a project directory to open it instead.
-After pulling changes, repeat the install and build steps in the checkout and restart the app.
+Open **Pi Desktop** from the app menu for Chat mode, or run `~/.local/bin/pi-gna` in a project.
+The app runs from `~/.local/opt/pi-desktop`, so you can move the checkout.
+To update, pull changes, run `pnpm install --frozen-lockfile` and `pnpm run install:linux`, then restart the app.
+For development, `pnpm start` builds and runs the checkout directly.
 
 The original profile directory (`~/.config/pi-gna` on Linux) and launcher filename are retained for compatibility.
 See the [Linux notes](docs/LINUX.md) for KDE Computer Use dependencies. The reference below comes from upstream
