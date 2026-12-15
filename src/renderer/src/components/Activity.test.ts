@@ -1,14 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantMessage, SessionEvent, ToolCall } from "../../../shared/protocol";
 import { createSession, reduceSessionEvent, type SessionState } from "../../../shared/session-state";
 import { createRunDeriver, layoutRun } from "../lib/view";
 import { WorkAccordion } from "./Activity";
 import { clockFor } from "./primitives";
 
+const expanded = vi.hoisted(() => ({} as Record<string, boolean>));
 vi.mock("../lib/chat-ui", () => ({
-  useChatUi: (selector: (state: unknown) => unknown) => selector({ expanded: {}, expandAll: false }),
+  useChatUi: (selector: (state: unknown) => unknown) => selector({ expanded, expandAll: false }),
   useChatActions: () => ({ homeDir: "/home", setExpanded: () => undefined, openLightbox: () => undefined }),
 }));
 vi.mock("./Markdown", () => ({ Markdown: ({ text }: { text: string }) => createElement("div", { "data-markdown": "" }, text) }));
@@ -23,9 +24,14 @@ const done = (id: string, name: string, isError = false, details?: unknown): Ses
 ];
 
 describe("WorkAccordion", () => {
+  afterEach(() => {
+    for (const key of Object.keys(expanded)) delete expanded[key];
+  });
+
   it("shows streaming thinking as plain paragraphs and finished thinking as Markdown", () => {
     const render = (state: SessionState) => {
       const run = createRunDeriver()(state).at(-1)!;
+      expanded[`work:${run.key}:working`] = true;
       return renderToStaticMarkup(createElement(WorkAccordion, { run, layout: layoutRun(run), cwd: "/repo", home: "/home", renderBlock: () => null }));
     };
     const thought = "  **Weigh** `a`\nagainst b\n\n \n\nThen c.  ";
@@ -49,6 +55,7 @@ describe("WorkAccordion", () => {
     const derive = createRunDeriver();
     const render = (state: SessionState) => {
       const run = derive(state).at(-1)!;
+      expanded[`work:${run.key}:working`] = true;
       return renderToStaticMarkup(createElement(WorkAccordion, { run, layout: layoutRun(run), cwd: "/repo", home: "/home", renderBlock: () => null }));
     };
     const text = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();

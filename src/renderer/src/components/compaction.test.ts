@@ -70,23 +70,25 @@ describe("visible compaction UI", () => {
     [ended, "Context compacted", "tokens before compaction"],
     [{ ...ended, result: undefined, errorMessage: "Rate limit reached" }, "Compaction failed:", "Rate limit reached"],
     [{ ...ended, result: undefined, aborted: true }, "Context compaction interrupted", "interrupted"],
-  ] as const)("keeps the outcome visible after later tools are collapsed: %j", (end, label, detail) => {
+  ] as const)("keeps the outcome between tool rows in collapsed work: %j", (end, label, detail) => {
     const state = play([{ type: "message_end", message: assistant("before") }, started, end, { type: "message_end", message: assistant("after") }, { type: "agent_settled" }]);
     const markup = renderToStaticMarkup(createElement(Transcript, { session: state }));
     expect(markup).toContain("Worked");
-    expect(markup).not.toContain("before.ts");
-    expect(markup).not.toContain("after.ts");
+    expect(markup).toContain("before.ts");
+    expect(markup.indexOf("before.ts")).toBeLessThan(markup.indexOf(label));
+    expect(markup.indexOf(label)).toBeLessThan(markup.indexOf("after.ts"));
     expect(markup).toContain(label);
     expect(markup).toContain(detail);
     expect(markup).not.toContain('data-compaction="running"');
     expect(composer(state)).not.toContain("Compacting context");
   });
 
-  it("does not show a stale tool row when work is collapsed during compaction", () => {
+  it("keeps the previous tool visible without a running indicator during compaction", () => {
     const state = play([{ type: "agent_start" }, { type: "message_end", message: assistant("before") }, started]);
     app.expanded["work:i1:working"] = false;
     const markup = renderToStaticMarkup(createElement(Transcript, { session: state }));
     expect(markup).toContain("Compacting context…");
-    expect(markup).not.toContain("before.ts");
+    expect(markup).toContain("before.ts");
+    expect(markup).not.toContain(">Reading<");
   });
 });

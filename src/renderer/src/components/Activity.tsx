@@ -53,19 +53,18 @@ const ICONS: Record<ToolCategory, IconComponent> = {
   other: Wrench,
 };
 
-function useExpanded(key: string, fallback: boolean): boolean {
+function useExpanded(key: string): boolean {
   const override = useChatUi((state) => state.expanded[key]);
   const all = useChatUi((state) => state.expandAll);
-  return override ?? (all || fallback);
+  return override ?? all;
 }
 
 type ToolStep = Extract<Step, { kind: "tool" }>;
 
 /**
- * Codex-style "Working for… / Worked for…" accordion holding everything before the final answer.
- * Open while working, closes itself once the answer streams or the run ends. Your toggle only
- * applies to the current phase, so the answer still collapses it. Closed while working, it shows
- * just the active (last) step.
+ * "Working for… / Worked for…" accordion above the final answer.
+ * Keep tool calls and assistant updates in order when collapsed. Expand to see thinking
+ * and the rest of the activity. A manual toggle applies only to the current phase.
  */
 export const WorkAccordion = memo(function WorkAccordion({
   run,
@@ -83,7 +82,7 @@ export const WorkAccordion = memo(function WorkAccordion({
   renderBlock: (block: Block) => ReactNode;
 }) {
   const { setExpanded } = useChatActions();
-  const open = useExpanded(`work:${run.key}:${layout.settled ? "done" : "working"}`, !layout.settled);
+  const open = useExpanded(`work:${run.key}:${layout.settled ? "done" : "working"}`);
   const steps = layout.work.flatMap((block) => (block.kind === "activity" ? block.steps : []));
   const tools = steps.filter((step): step is ToolStep => step.kind === "tool");
   // Presentations are cached per call, so this only counts while one step streams.
@@ -106,6 +105,7 @@ export const WorkAccordion = memo(function WorkAccordion({
       <button
         type="button"
         onClick={toggle}
+        aria-expanded={open}
         className="group flex w-full items-center gap-2 border-b border-line pb-2 text-left text-[13.5px]"
       >
         {run.live && <PiSpinner size={14} />}
@@ -126,41 +126,24 @@ export const WorkAccordion = memo(function WorkAccordion({
         <ChevronRight size={13} className={`shrink-0 text-faint transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
 
-      {open ? (
-        <div className="mt-3 flex flex-col gap-2.5">
-          {layout.work.map((block) =>
-            block.kind === "activity" ? (
+      <div className="mt-3 flex flex-col gap-2.5 empty:hidden">
+        {layout.work.map((block) => {
+          if (block.kind === "activity") {
+            const live = run.live && block === run.blocks.at(-1);
+            const visible = open ? block.steps : block.steps.filter((step) => step.kind === "tool" || (live && step === lastStep && step.kind === "steer"));
+            if (!visible.length) return null;
+            return (
               <div key={block.key} className="flex flex-col gap-0.5">
-                {block.steps.map((step) => (
-                  <StepView key={step.key} step={step} cwd={cwd} home={home} live={run.live} />
+                {visible.map((step) => (
+                  <StepView key={step.key} step={step} cwd={cwd} home={home} live={live} />
                 ))}
               </div>
-            ) : block.kind === "text" ? (
-              <div key={block.key} className="text-fg [&_.prose]:text-[14px]">
-                <Markdown text={block.text} streaming={block.streaming} />
-              </div>
-            ) : (
-              <div key={block.key}>{renderBlock(block)}</div>
-            ),
-          )}
-        </div>
-      ) : (
-        <>
-          {/* Compaction is a lifecycle record, not hidden work; keep it visible after tools resume. */}
-          {layout.work.filter((block) => block.kind === "compaction").map((block) => (
-            <div key={block.key} className="mt-3">{renderBlock(block)}</div>
-          ))}
-          {/* Only show a tool if activity is actually the last block. A pending compaction or other newer record
-              must not leave a stale tool row looking active. Settled, the work's images stay on their tool rows:
-              the answer shows the ones it embeds (docs/FILE_PREVIEW.md, Chat links). */}
-          {run.live &&
-            layout.work.at(-1)?.kind === "activity" &&
-            run.blocks.at(-1)?.kind === "activity" &&
-            lastStep && (
-              <div className="mt-1"><StepView step={lastStep} cwd={cwd} home={home} live /></div>
-            )}
-        </>
-      )}
+            );
+          }
+          if (!open && block.kind !== "text" && block.kind !== "compaction") return null;
+          return <div key={block.key}>{renderBlock(block)}</div>;
+        })}
+      </div>
     </div>
   );
 });
@@ -202,7 +185,7 @@ const STEER_THUMB: ThumbBox = { width: 140, height: 60, cover: true };
 /** A message you steered into the running turn: part of the work, not a new turn. */
 function SteerStep({ step }: { step: Extract<Step, { kind: "steer" }> }) {
   const { setExpanded, openLightbox } = useChatActions();
-  const open = useExpanded(step.key, false);
+  const open = useExpanded(step.key);
   const [withoutFiles, mentions] = splitFileMentions(userText(step.message));
   const shown = stripStudioBlocks(withoutFiles);
   const images = typeof step.message.content === "string" ? [] : step.message.content.filter((block): block is ImageContent => block.type === "image");
@@ -239,7 +222,7 @@ function SteerStep({ step }: { step: Extract<Step, { kind: "steer" }> }) {
 function ToolRow({ step, cwd, home, live }: { step: Extract<Step, { kind: "tool" }>; cwd: string; home: string; live: boolean }) {
   const { setExpanded, Sheet } = useChatActions();
   const [sheet, setSheet] = useState(false);
-  const open = useExpanded(step.key, false);
+  const open = useExpanded(step.key);
   const { call, run } = step;
   const presentation = presentCall(call, cwd, run?.result?.details, home);
   const Icon = ICONS[presentation.category];
@@ -259,19 +242,21 @@ function ToolRow({ step, cwd, home, live }: { step: Extract<Step, { kind: "tool"
       <button
         type="button"
         onClick={() => (Sheet ? setSheet(true) : setExpanded(step.key, !open))}
-        className="group flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-[3px] touch:min-h-9 text-left text-[13px] hover:bg-raised/60"
+        aria-expanded={Sheet ? undefined : open}
+        className="group flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1 touch:min-h-9 text-left text-[13.5px] text-muted transition-colors hover:text-fg"
       >
         {running ? (
-          <PiSpinner size={12} />
+          <PiSpinner size={15} />
         ) : interrupted ? (
           <CircleSlash size={13} className="shrink-0 text-faint" />
         ) : (
-          <Icon size={13} className={`shrink-0 ${failed ? "text-bad" : "text-faint"}`} />
+          <Icon size={15} className={`shrink-0 ${failed ? "text-bad" : ""}`} />
         )}
-        <span className={`shrink-0 ${failed ? "text-bad" : "text-fg/90"}`}>{verb}</span>
-        {presentation.target && <span className="min-w-0 truncate font-mono text-[12px] text-muted">{presentation.target}</span>}
+        <span className={`shrink-0 ${failed ? "text-bad" : running ? "text-fg/90" : ""}`}>{verb}</span>
+        {presentation.target && <span className="min-w-0 truncate font-mono text-[12px]">{presentation.target}</span>}
         {presentation.meta && <span className="shrink-0 font-mono text-[11px] text-faint">{presentation.meta}</span>}
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 font-mono text-[11px] text-faint">
+        <ChevronRight size={13} className={`shrink-0 text-faint transition-transform group-hover:text-fg ${open ? "rotate-90" : ""}`} />
+        <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-faint">
           {interrupted && "interrupted"}
           {failed && "failed"}
           {running && run?.startedAt ? (
@@ -285,12 +270,11 @@ function ToolRow({ step, cwd, home, live }: { step: Extract<Step, { kind: "tool"
               </span>
             )
           )}
-          <ChevronRight size={12} className={`transition ${open ? "rotate-90" : "opacity-0 group-hover:opacity-100"}`} />
         </span>
       </button>
       {agent && <SubagentCallChip agent={agent} />}
       </div>
-      <InlineImages images={resultImages(run?.result ?? run?.partial)} />
+      {(open || Sheet) && <InlineImages images={resultImages(run?.result ?? run?.partial)} />}
       {open && <ToolDetails call={call} run={run} />}
       {Sheet && sheet && (
         <Sheet title={[verb, presentation.target].filter(Boolean).join(" ")} onClose={() => setSheet(false)}>
