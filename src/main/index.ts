@@ -821,8 +821,14 @@ function init(): void {
       app.quit();
     });
   // A second launch on this profile (say `pi --pigna` in another project) opens a chat here instead.
+  let reopen = false;
   app.on("second-instance", (_event, _argv, _cwd, data) => {
-    if (!window) return;
+    if (quitting) {
+      if (!reopen && !updater?.restarting) app.relaunch();
+      reopen = true;
+      return;
+    }
+    if (!window || window.isDestroyed()) return;
     if (window.isMinimized()) window.restore();
     window.show();
     app.focus({ steal: true });
