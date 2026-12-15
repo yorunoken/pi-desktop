@@ -229,6 +229,20 @@ export async function renameChat(path: string, name: string): Promise<void> {
   }
 }
 
+export async function deleteChat(path: string): Promise<void> {
+  try {
+    if (!(await studio().trashSession(path))) return;
+    const session = Object.values(store.get().sessions).find((chat) => chat.sessionPath === path);
+    if (session) removeSession(session.handle);
+    refreshProjects();
+    toast("Chat moved to Trash");
+    const { active, page } = store.get();
+    if (!active && !page) newChat();
+  } catch (error) {
+    toast(error instanceof Error ? error.message : String(error), "error");
+  }
+}
+
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 export function refreshProjects(delay = 0): void {
   clearTimeout(refreshTimer);

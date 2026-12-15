@@ -38,6 +38,7 @@ export const IPC = {
   openSession: "studio:open-session",
   closeSession: "studio:close-session",
   renameSession: "studio:rename-session",
+  trashSession: "studio:trash-session",
   listSubagents: "studio:list-subagents",
   subagentTranscript: "studio:subagent-transcript",
   detachSession: "studio:detach-session",
@@ -652,6 +653,7 @@ export interface StudioApi {
   closeSession(handle: string): Promise<void>;
   /** Name a chat by its session file, open or closed (SessionHost.rename). */
   renameSession(path: string, name: string): Promise<void>;
+  trashSession(path: string): Promise<boolean>;
   /** A chat's subagents from its session files (src/main/subagents.ts). */
   listSubagents(path: string): Promise<Subagent[]>;
   /** A subagent's transcript; without `transcript` while its file still has `size` bytes. */

@@ -36,6 +36,7 @@ const api: StudioApi = {
   onSessionIndexed: (listener) => subscribe(IPC.sessionIndexed, listener),
   openSession: (request) => ipcRenderer.invoke(IPC.openSession, request),
   closeSession: (handle) => ipcRenderer.invoke(IPC.closeSession, handle),
+  trashSession: (path) => ipcRenderer.invoke(IPC.trashSession, path),
   renameSession: (path, name) => ipcRenderer.invoke(IPC.renameSession, path, name),
   listSubagents: (path) => ipcRenderer.invoke(IPC.listSubagents, path),
   subagentTranscript: (file, size) => ipcRenderer.invoke(IPC.subagentTranscript, file, size),

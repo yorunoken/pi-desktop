@@ -512,6 +512,7 @@ export interface HostMethods {
   "chat.detach": { args: { handle: string }; result: null };
   "chat.close": { args: { handle: string }; result: null };
   /** Name a chat by its session file: a running pi renames it, a closed chat gets pi's session_info record; then `session.indexed`. */
+  "chat.trash": { args: { path: string }; result: boolean };
   "chat.rename": { args: { path: string; name: string }; result: null };
   /** `turns`: page size, 1 to 40 (default 40). */
   "chat.snapshot": { args: { handle: string; before?: number; offset?: number; turns?: number; bytes?: number }; result: Snapshot<ChatSnapshot> };
@@ -749,6 +750,7 @@ export type BrowserInput =
 
 /** Methods that only the desktop window may call. Everything else in `HostMethods` is scope "remote". */
 export const DESKTOP_ONLY_METHODS = [
+  "chat.trash",
   "chat.rawCommand",
   "chat.shown",
   "settings.revealPi",

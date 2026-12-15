@@ -79,6 +79,7 @@ export interface HostContext {
 
 /** What only the Mac can do: native dialogs, Finder, the window. */
 export interface HostNative {
+  trashSession(path: string): Promise<boolean>;
   pickFolder(): Promise<string | null>;
   pickAttachments(kind: "photos" | "files"): Promise<unknown>;
   showItemInFolder(path: string): void;
@@ -342,6 +343,10 @@ export function createHostCore(deps: HostDeps): Record<string, HostMethodDef> {
       },
     ),
     "chat.close": any<{ handle: string }>("remote", (_ctx, { handle }) => host.close(handle)),
+    "chat.trash": any<{ path: string }>("desktop", async (_ctx, { path }) => {
+      await piDirs();
+      return native.trashSession(checkedChatFile(path));
+    }),
     "chat.rename": method<{ path: string; name: string }>(
       "remote",
       (raw) => {
@@ -967,6 +972,7 @@ export const IPC_ROUTES: IpcRoute[] = [
   route(IPC.listSessions, "chat.list"),
   route(IPC.openSession, "chat.open", (request) => ({ request })),
   route(IPC.closeSession, "chat.close", (handle) => ({ handle })),
+  route(IPC.trashSession, "chat.trash", (path) => ({ path })),
   route(IPC.renameSession, "chat.rename", (path, name) => ({ path, name })),
   route(IPC.command, "chat.command", (handle, command) => ({ handle, command })),
   route(IPC.detachSession, "chat.detach", (handle) => ({ handle })),

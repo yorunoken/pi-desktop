@@ -591,6 +591,30 @@ function registerIpc({ env: shellEnv, piDirs }: ShellEnv): void {
     updater: () => updater,
     app: { homeDir: homedir(), launchCwd, version: app.getVersion(), buildId: __PIGNA_BUILD__ },
     native: {
+      trashSession: async (path) => {
+        const row = (await listSessions()).flatMap((group) => group.sessions).find((chat) => chat.path === path);
+        if (!row || !window) throw new Error("This chat is no longer available.");
+        const { response } = await dialog.showMessageBox(window, {
+          type: "question",
+          message: `Delete “${row.title.slice(0, 100)}”?`,
+          detail: "This moves the saved conversation to Trash and removes it from Pi Desktop and Pi in the terminal. Project files stay where they are.",
+          buttons: ["Cancel", "Move to Trash"],
+          cancelId: 0,
+          defaultId: 0,
+          noLink: true,
+        });
+        if (response !== 1) return false;
+        const live = host.attentionAll().find((chat) => chat.sessionPath === path);
+        if (live) {
+          if (live.running || host.stateOf(live.handle)?.compacting) throw new Error("Stop the running chat before deleting it.");
+          await host.close(live.handle, "host");
+        }
+        await shell.trashItem(path);
+        publish({ kind: "session.indexed", path, summary: null });
+        usage?.sessionChanged(path);
+        await uiState.apply({ type: "unpinChat", session: path });
+        return true;
+      },
       pickFolder: async () => {
         const result = await dialog.showOpenDialog({ properties: ["openDirectory", "createDirectory"] });
         return result.canceled ? null : (result.filePaths[0] ?? null);

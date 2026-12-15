@@ -1,4 +1,4 @@
-import { Angry, Copy, Eye, EyeOff, Folder, FolderOpen, GitPullRequest, MessagesSquare, Network, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Settings, SquareKanban, SquarePen, X } from "./icons";
+import { Angry, Copy, Ellipsis, Eye, EyeOff, Folder, FolderOpen, GitPullRequest, MessagesSquare, Network, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Settings, SquareKanban, SquarePen, Trash2, X } from "./icons";
 import { NavRow, RAIL_FADE, SIDEBAR_RAIL } from "./SidebarRow";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { cardOfChat, projectOf } from "../../../shared/board";
@@ -14,6 +14,7 @@ import {
   activate,
   addChatToBoard,
   closeSession,
+  deleteChat,
   newChat,
   newSession,
   openSession,
@@ -473,10 +474,11 @@ function sessionMenu(row: ProjectRow, open: () => void, active: boolean, kanban:
           { label: "Rename chat", icon: <Pencil size={13} />, onSelect: () => renaming.set(() => row.key) },
           row.pinned
             ? { label: "Unpin chat", icon: <PinOff size={13} />, onSelect: () => setChatPinned(path, false) }
-            : { label: "Pin chat", icon: <Pin size={13} />, hint: "First in its project", onSelect: () => setChatPinned(path, true) },
+            : { label: "Pin chat", icon: <Pin size={13} />, hint: "Keep at the top", onSelect: () => setChatPinned(path, true) },
         ]
       : [],
     live ? [{ label: "Close chat", icon: <X size={13} />, hint: "Stops its pi process", onSelect: () => void closeSession(live.handle) }] : [],
+    path ? [{ label: "Delete chat", icon: <Trash2 size={13} />, danger: true, hint: "Move to Trash", onSelect: () => void deleteChat(path) }] : [],
   ];
 }
 
@@ -534,7 +536,7 @@ function SessionRowView({
     );
   }
   return (
-    <div className="relative">
+    <div className="group/chat relative">
     {subagents > 0 && chat && <TreeToggle open={treeOpen} count={subagents} onToggle={setTreeOpen} />}
     <button
       type="button"
@@ -547,8 +549,20 @@ function SessionRowView({
       <span className={`min-w-0 flex-1 truncate text-[14px] ${needsYou ? "font-medium" : ""}`}>{title}</span>
       {project && <span className="max-w-[35%] shrink truncate text-[11.5px] text-faint">{project}</span>}
       {row.pinned && <Pin size={11} aria-label="Pinned" className="shrink-0 text-faint" />}
-      {digit !== undefined ? <DigitHint digit={digit} /> : row.time && <RowTime time={row.time} />}
+      {digit !== undefined ? <DigitHint digit={digit} /> : row.time && <span className="group-hover/chat:invisible group-focus-within/chat:invisible"><RowTime time={row.time} /></span>}
     </button>
+    {digit === undefined && (
+      <button
+        type="button"
+        aria-label={`Chat options for ${title}`}
+        title="Chat options"
+        aria-haspopup="menu"
+        onClick={(event) => onMenu(event, sessionMenu(row, onClick, active, kanban))}
+        className="absolute right-1 top-[4px] grid size-[24px] place-items-center rounded-md bg-raised text-muted opacity-0 hover:text-fg group-hover/chat:opacity-100 focus-visible:opacity-100"
+      >
+        <Ellipsis size={15} />
+      </button>
+    )}
     {treeOpen && subagents > 0 && chat && <SubagentTree chat={chat} live={liveText} cwd={live?.cwd ?? row.summary?.cwd ?? ""} title={title} />}
     </div>
   );
