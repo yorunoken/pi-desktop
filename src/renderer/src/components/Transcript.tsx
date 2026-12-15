@@ -72,7 +72,7 @@ export function Transcript({ session, earlier, projectPicker }: { session: Sessi
 
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const { viewport, jumped, restoreFromBottom, pageAnchor, below, onScroll, onWheel, onTouchStart, onTouchMove, jumpToLatest } = useTurnScroll(scroller, content, runs);
+  const { restoreFromBottom, pageAnchor, below, onScroll, onWheel, onTouchStart, onTouchMove, jumpToLatest } = useTurnScroll(scroller, content, runs);
   const [paging, setPaging] = useState(false);
   /** A turn a jump paged in from the host: rendered once it is among the runs. */
   const revealing = useRef<string | undefined>(undefined);
@@ -114,12 +114,6 @@ export function Transcript({ session, earlier, projectPicker }: { session: Sessi
     }
   };
 
-  const last = visible.at(-1);
-  // The newest turn gets at least a screen of height, so your message can sit at the top while the
-  // answer streams in below it. Sessions opened from disk keep their natural height until you send.
-  const fillKey = last && (last.live || jumped.current === last.key) ? last.key : undefined;
-  const fillHeight = Math.max(0, viewport - TOP_GAP - BOTTOM_GAP);
-
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
@@ -134,7 +128,7 @@ export function Transcript({ session, earlier, projectPicker }: { session: Sessi
         onTouchMove={onTouchMove}
         className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
       >
-        <div ref={content} className="transcript-runs mx-auto flex w-full min-w-0 max-w-[800px] flex-col gap-10 px-4 sm:px-8" style={{ paddingTop: TOP_GAP, paddingBottom: BOTTOM_GAP }}>
+        <div ref={content} className="transcript-runs mx-auto flex min-h-full w-full min-w-0 max-w-[800px] flex-col justify-end gap-10 px-4 sm:px-8" style={{ paddingTop: TOP_GAP, paddingBottom: BOTTOM_GAP }}>
           {hidden === 0 && earlier && earlier.count > 0 && (
             <button
               type="button"
@@ -167,7 +161,6 @@ export function Transcript({ session, earlier, projectPicker }: { session: Sessi
               cwd={session.cwd}
               home={home}
               status={run.live ? liveStatus(session) : undefined}
-              minHeight={run.key === fillKey ? fillHeight : undefined}
             />
           ))}
         </div>
@@ -192,24 +185,15 @@ const BOTTOM_GAP = 40;
 
 const geometry = (element: HTMLElement) => ({ top: element.scrollTop, height: element.scrollHeight, view: element.clientHeight });
 
-/**
- * Codex-style turn scrolling. Sending a message scrolls it to the top of the view and the answer
- * streams in below. Opening a session shows its end. While a run streams, the view follows it as
- * long as you are at the end (after sending, that is once the answer outgrows the view); scrolling
- * up stops that until you scroll back down or jump to the latest. The jump-to-latest button shows
- * exactly while the view is off the end and not following it: without it, output keeps you at the end.
- */
+/** Follow the bottom on open and send. Scrolling up pauses following until you return to the end. */
 function useTurnScroll(
   scroller: React.RefObject<HTMLDivElement | null>,
   content: React.RefObject<HTMLDivElement | null>,
   runs: Run[],
 ) {
-  const [viewport, setViewport] = useState(0);
   const [below, setBelow] = useState(false);
-  /** What the two states were last set to: a layout read that finds them unchanged sets neither (each set renders). */
-  const shown = useRef({ viewport: 0, below: false });
+  const shownBelow = useRef(false);
   const seen = useRef<string | undefined>(undefined);
-  const jumped = useRef<string | undefined>(undefined);
   const restoreFromBottom = useRef<number | null>(null);
   /** Where the view was when the host was asked for earlier turns; applied once the first turn is another one. */
   const pageAnchor = useRef<{ fromBottom: number; first?: string } | null>(null);
@@ -225,11 +209,7 @@ function useTurnScroll(
 
   const showBelow = useCallback((element: HTMLElement) => {
     const next = !view.current.pinned && distanceToEnd(geometry(element)) > END_SLACK;
-    if (next !== shown.current.below) setBelow((shown.current.below = next));
-  }, []);
-
-  const measureViewport = useCallback((element: HTMLElement) => {
-    if (element.clientHeight !== shown.current.viewport) setViewport((shown.current.viewport = element.clientHeight));
+    if (next !== shownBelow.current) setBelow((shownBelow.current = next));
   }, []);
 
   const settle = useCallback(
@@ -286,15 +266,11 @@ function useTurnScroll(
     if (!element) return;
     // It runs after the frame's layout, so its reads force none: it follows streaming output, async growth (images,
     // code) and a resized view. Hidden windows run no observer; the view catches up once the window shows again.
-    const observer = new ResizeObserver(() => {
-      measureViewport(element);
-      settle(following.current);
-    });
+    const observer = new ResizeObserver(() => settle(following.current));
     observer.observe(element);
     if (content.current) observer.observe(content.current);
-    measureViewport(element);
     return () => observer.disconnect();
-  }, [scroller, content, mounted, settle, measureViewport]);
+  }, [scroller, content, mounted, settle]);
 
   const last = runs.at(-1);
   useLayoutEffect(() => {
@@ -310,20 +286,10 @@ function useTurnScroll(
       pageAnchor.current = null;
     }
     if (last && last.key !== seen.current) {
-      const first = seen.current === undefined;
       seen.current = last.key;
-      if (last.live) jumped.current = last.key;
-      const section = element.querySelector<HTMLElement>(`[data-run="${CSS.escape(last.key)}"]`);
-      view.current.pinned = true; // opening a session or sending a message puts you at the end
-      if (last.live && section && !first) {
-        // Your message glides to the top. The live turn is at least a view tall, so that is also the
-        // end and the view follows once the answer outgrows it. Recording the new height keeps the
-        // added turn itself from cutting the glide short.
-        view.current.height = element.scrollHeight;
-        element.scrollTo({ top: section.offsetTop - TOP_GAP, behavior: "smooth" });
-      } else {
-        element.scrollTop = element.scrollHeight;
-      }
+      view.current.pinned = true;
+      element.scrollTop = element.scrollHeight;
+      showBelow(element);
     }
     // A streaming render reads no layout here (that would force one per frame): the observer follows its output.
     // The render that ends the run settles at once, as the observer no longer follows (its footer appears).
@@ -332,7 +298,7 @@ function useTurnScroll(
     following.current = live;
   });
 
-  return { viewport, jumped, restoreFromBottom, pageAnchor, below, onScroll, onWheel, onTouchStart, onTouchMove, jumpToLatest };
+  return { restoreFromBottom, pageAnchor, below, onScroll, onWheel, onTouchStart, onTouchMove, jumpToLatest };
 }
 
 /** Empty-state backdrop: the wallpaper picked in Settings (styles.css `.hero`), or nothing for none. While they loop,
@@ -381,20 +347,18 @@ const RunView = memo(function RunView({
   cwd,
   home,
   status,
-  minHeight,
   divider,
 }: {
   run: Run;
   cwd: string;
   home: string;
   status?: string;
-  minHeight?: number;
   divider: boolean;
 }) {
   const layout = useMemo(() => layoutRun(run), [run]);
   const renderBlock = (block: Block) => <BlockView block={block} cwd={cwd} home={home} />;
   return (
-    <section data-run={run.key} className="flex flex-col gap-4" style={minHeight ? { minHeight } : undefined}>
+    <section data-run={run.key} className="flex flex-col gap-4">
       {run.user && <UserMessageView message={run.user.message} divider={divider} />}
       {(layout.work.length > 0 || run.live) && (
         <WorkAccordion run={run} layout={layout} cwd={cwd} home={home} status={status} renderBlock={renderBlock} />
