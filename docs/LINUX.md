@@ -57,8 +57,10 @@ provider.
 2. Turn on HTTPS certificates for the tailnet (Tailscale admin console > DNS). pi-gna says so when they are off.
 3. Settings > Remote access: turn it on, Serve over Tailscale, pair the phone as on macOS.
 
-With remote access on, closing the window **minimizes** it on Linux (it stays in the taskbar; there is no Dock or tray to
-bring it back). Keep awake takes a power inhibition while remote access is on, which KDE lists as "electron" (an actual
+Closing the window sends Pi Desktop to the system tray, even with remote access off. Click the π icon or choose
+**Show Pi Desktop** to return to the same chat. Choose **Quit** from the tray menu to stop the app.
+
+Keep awake takes a power inhibition while remote access is on, which KDE lists as "electron" (an actual
 idle suspend being prevented was not tested). "Open at login" is macOS only: add an autostart entry yourself if you
 want one.
 

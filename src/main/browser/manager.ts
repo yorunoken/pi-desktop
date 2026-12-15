@@ -208,8 +208,14 @@ export class BrowserManager {
       const extra = details.webContentsId === undefined ? undefined : this.hintHeaders.get(details.webContentsId);
       callback({ requestHeaders: extra ? { ...details.requestHeaders, ...extra } : details.requestHeaders });
     });
+    // A hidden Wayland window stops drawing. Park tabs used by a phone or agent until the pane returns.
+    if (process.platform === "linux") {
+      window.on("hide", () => this.applyLayout());
+      window.on("show", () => this.applyLayout());
+    }
     // Device windows belong to the app window.
-    window.on("close", () => {
+    window.on("close", (event) => {
+      if (event.defaultPrevented) return;
       this.keeper?.destroy();
       this.copyHolder?.destroy();
       for (const tab of [...this.tabs.values()]) if (tab.win) this.closeTab(tab.id);
@@ -988,14 +994,14 @@ export class BrowserManager {
   private applyPane(): void {
     // While the addressed tab lives in a window the pane shows a DOM placeholder, so no native view may cover it.
     const tab = this.paneId && (this.active()?.surface ?? "pane") === "pane" ? this.tabs.get(this.paneId) : undefined;
-    if (!this.layout.visible || !tab || this.layout.bounds.width < 2) {
+    if (!this.layout.visible || !tab || this.layout.bounds.width < 2 || (process.platform === "linux" && !this.window.isVisible())) {
       this.detach();
       return;
     }
     if (this.attached !== tab.view) {
       this.detach();
-      this.parked.delete(tab.view);
       this.window.contentView.addChildView(tab.view);
+      this.unpark(tab);
       this.attached = tab.view;
     }
     // Renderer bounds are CSS pixels; scale by the app's zoom to get window DIPs.

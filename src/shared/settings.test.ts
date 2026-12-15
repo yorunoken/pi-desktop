@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "./protocol";
-import { applySettingsOp, closeKeepsBy, emptySettings, parseSettings, pickModel, SettingsError, settingsConflict, type SettingsOp, TASK_DEFAULTS, taskModel, hidesOnClose, wantsKeepAwake, worktreeBase, yoloOption } from "./settings";
+import { applySettingsOp, emptySettings, parseSettings, pickModel, SettingsError, settingsConflict, type SettingsOp, TASK_DEFAULTS, taskModel, hidesOnClose, wantsKeepAwake, worktreeBase, yoloOption } from "./settings";
 
 const start = emptySettings();
 
@@ -184,19 +184,16 @@ describe("remote access and host lifecycle", () => {
     expect(dropped.settings.persona).toBeUndefined();
   });
 
-  // Wayland: a hidden window draws no frames, so the phone's stream stops (0 fps), and the agent's clicks, keys and
-  // screenshots on the pane stop landing; a minimized one keeps all of them, and its taskbar entry is the way back.
-  it("keeps the window running by minimizing it on Linux and by hiding it elsewhere", () => {
-    expect(closeKeepsBy("linux")).toBe("minimize");
-    expect(closeKeepsBy("darwin")).toBe("hide");
-    expect(closeKeepsBy("win32")).toBe("hide");
+  it("keeps the window available from the tray with or without remote access", () => {
+    expect(hidesOnClose(start, true)).toBe(true);
+    expect(hidesOnClose(on, true)).toBe(true);
+    expect(hidesOnClose(start, false)).toBe(false);
+    expect(hidesOnClose(on, false)).toBe(true);
   });
 
-  it("changes behaviour only while remote access is on", () => {
+  it("keeps awake only while remote access is on", () => {
     const always = applySettingsOp(start, { type: "keepAwake", mode: "always" });
-    expect(hidesOnClose(start)).toBe(false);
     expect(wantsKeepAwake(always, true)).toBe(false);
-    expect(hidesOnClose(on)).toBe(true);
     expect(wantsKeepAwake(on, false)).toBe(false);
     expect(wantsKeepAwake(on, true)).toBe(true);
     expect(wantsKeepAwake(applySettingsOp(on, { type: "keepAwake", mode: "always" }), false)).toBe(true);

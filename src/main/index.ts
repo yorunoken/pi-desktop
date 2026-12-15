@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, renameSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { app, BrowserWindow, dialog, type IpcMainEvent, type IpcMainInvokeEvent, ipcMain, Menu, nativeImage, nativeTheme, net, powerSaveBlocker, screen, session, shell, utilityProcess } from "electron";
+import { app, BrowserWindow, dialog, type IpcMainEvent, type IpcMainInvokeEvent, ipcMain, Menu, nativeImage, nativeTheme, net, powerSaveBlocker, screen, session, shell, Tray, utilityProcess } from "electron";
 import { bugs } from "../../package.json";
 import type { AtpHead } from "../shared/atp";
 import type { AuthMethod } from "../shared/auth";
@@ -17,7 +17,7 @@ import type { LamentOp } from "../shared/laments";
 import { type AtpRunnerState, HostError, type QueueEdit } from "../shared/host-api";
 import { type DialogAnswer, type HostEvent, type HostEventBatch, IPC, type OpenSessionRequest, type Page } from "../shared/ipc";
 import type { ExtensionUiResponse, RpcCommand, RpcSessionState } from "../shared/protocol";
-import { closeKeepsBy, emptySettings, type Feature, hidesOnClose, type Settings, type SettingsOp, taskModel, wantsKeepAwake, worktreeBase } from "../shared/settings";
+import { emptySettings, type Feature, hidesOnClose, type Settings, type SettingsOp, taskModel, wantsKeepAwake, worktreeBase } from "../shared/settings";
 import { effectiveTheme } from "../shared/themes";
 import { Atp, librarianPath } from "./atp";
 import { pythonForHost } from "./python";
@@ -138,6 +138,7 @@ function adoptProfile(oldName: string, oldPartition: string): void {
 }
 
 let window: BrowserWindow | undefined;
+let tray: Tray | undefined;
 let current: Settings = emptySettings();
 let keepAwakeId: number | undefined;
 /** Set once the app is really quitting, so the window closes instead of hiding. */
@@ -383,6 +384,13 @@ const voice = new Voice({
 // 0.30 and 0.31 downloaded LFM3-Audio and llama-server (about 1.5 GB) here for calls; GPT-Live needs neither.
 void rm(join(app.getPath("userData"), "voice"), { recursive: true, force: true }).catch(() => undefined);
 
+function showWindow(): void {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  app.focus({ steal: true });
+}
+
 function createWindow(): void {
   const stateFile = join(app.getPath("userData"), "window-state.json");
   const initial = initialWindowState(
@@ -428,11 +436,10 @@ function createWindow(): void {
       log[details.level === "error" ? "error" : "warn"]("renderer", `${details.message}  (${details.sourceId.split("/").at(-1)}:${details.lineNumber})`);
     }
   });
-  // With remote access on, closing hides the window (minimizes it on Linux): the app, its chats and the browser pane keep running.
   window.on("close", (event) => {
-    if (quitting || !hidesOnClose(current)) return;
+    if (quitting || !hidesOnClose(current, !!tray)) return;
     event.preventDefault();
-    if (closeKeepsBy(process.platform) === "minimize") window?.minimize();
+    if (process.platform === "linux" && !tray) window?.minimize();
     else window?.hide();
   });
   trackWindowState(window, stateFile);
@@ -714,7 +721,7 @@ function syncKeepAwake(): void {
 /** Quit asks first when remote access is on and something would be cut off. Paired devices will count too once pairing exists. */
 function confirmQuit(): boolean {
   const running = host.running;
-  if (!hidesOnClose(current) || running === 0) return true;
+  if (!current.remote.enabled || running === 0) return true;
   const choice = dialog.showMessageBoxSync({
     type: "warning",
     buttons: ["Quit", "Cancel"],
@@ -807,6 +814,7 @@ function init(): void {
   updater = new Updater(logFile, (state) => publish({ kind: "update", state }));
   // After the windows closed and every pi child stopped: a staged update replaces this app once it exits.
   app.on("will-quit", () => {
+    tray?.destroy();
     setup.dispose();
     autocomplete.dispose();
     dictation.dispose();
@@ -838,7 +846,7 @@ function init(): void {
     void Promise.allSettled([quitPush, remoteHost?.stop(), pis.finally(flushSessionIndex), devices.flushed(), board.flushed(), laments.flushed(), themes.flushed(), computerPolicy.flushed(), settings.flushed(), uiState.flushed(), githubSettings.flushed(), computerAgent.releaseAll().finally(() => computerHelper.stop())]).finally(() => app.quit());
   });
   app.on("window-all-closed", () => {
-    if (!hidesOnClose(current)) app.quit();
+    if (!hidesOnClose(current, !!tray)) app.quit();
   });
   // Dock click while the window is hidden (remote access on) shows it again.
   app.on("activate", () => {
@@ -860,11 +868,11 @@ function init(): void {
       return;
     }
     if (!window || window.isDestroyed()) return;
-    if (window.isMinimized()) window.restore();
-    window.show();
-    app.focus({ steal: true });
+    const fromTray = tray && !window.isVisible();
+    showWindow();
     const cwd = (data as { cwd?: unknown } | null)?.cwd;
-    if (typeof cwd === "string") send(IPC.openProject, cwd);
+    // The Linux application launcher starts in $HOME. Reopening from there should keep the current chat.
+    if (typeof cwd === "string" && !(fromTray && cwd === homedir())) send(IPC.openProject, cwd);
   });
   // No <webview> tags anywhere (security checklist #12); the browser pane uses WebContentsView.
   app.on("web-contents-created", (_event, contents) => contents.on("will-attach-webview", (event) => event.preventDefault()));
@@ -886,6 +894,22 @@ function init(): void {
     // Before the window, so it opens in its appearance (and with its background color).
     await applySettings(await settings.get());
     createWindow();
+    if (process.platform === "linux") {
+      try {
+        tray = new Tray(nativeImage.createFromPath(onDisk("resources", "icon.png")).resize({ width: 32 }));
+        tray.setToolTip(app.name);
+        tray.on("click", showWindow);
+        tray.setContextMenu(Menu.buildFromTemplate([
+          { label: "Show Pi Desktop", click: showWindow },
+          { type: "separator" },
+          { label: "Quit", click: () => app.quit() },
+        ]));
+      } catch (error) {
+        tray?.destroy();
+        tray = undefined;
+        log.warn("pigna", `Tray unavailable: ${error}`);
+      }
+    }
     // A checkout's Dock icon (the packaged app has its own), once the window shows: macOS takes ~140 ms to set it at 1024 px.
     if (!app.isPackaged && process.platform === "darwin") {
       window?.once("ready-to-show", () => app.dock?.setIcon(nativeImage.createFromPath(join(app.getAppPath(), "resources", "icon.png")).resize({ width: 512 })));

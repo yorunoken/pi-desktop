@@ -103,7 +103,7 @@ const { BrowserManager, KEEPER_TITLE } = await import("./manager");
 type Manager = InstanceType<typeof BrowserManager>;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
-const window = () => ({ on: () => undefined, contentView: { addChildView: () => undefined, removeChildView: () => undefined, children: [] }, webContents: { getZoomFactor: () => 1 } });
+const window = () => ({ isVisible: () => true, on: () => undefined, contentView: { addChildView: () => undefined, removeChildView: () => undefined, children: [] }, webContents: { getZoomFactor: () => 1 } });
 const pane = (width = 800) => ({ visible: true, bounds: { x: 0, y: 0, width, height: 600 } });
 
 function setup() {

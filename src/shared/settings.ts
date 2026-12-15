@@ -171,15 +171,8 @@ const isPort = (value: unknown): value is number => Number.isInteger(value) && (
 export const wantsKeepAwake = (settings: Settings, working: boolean): boolean =>
   settings.remote.enabled && (settings.remote.keepAwake === "always" || (settings.remote.keepAwake === "while-working" && working));
 
-/** Whether closing the window hides it instead of quitting (so the Mac keeps serving). */
-export const hidesOnClose = (settings: Settings): boolean => settings.remote.enabled;
-
-/**
- * How a window that closes without quitting keeps running. On Linux (Wayland) a hidden window draws no frames: the
- * phone's browser stream stops and the agent's clicks, keys and screenshots on the pane stop landing. A minimized one
- * keeps them, and its taskbar entry brings it back (there is no Dock to click).
- */
-export const closeKeepsBy = (platform: string): "hide" | "minimize" => (platform === "linux" ? "minimize" : "hide");
+/** A tray provides a way back to the window even when remote access is off. */
+export const hidesOnClose = (settings: Settings, hasTray: boolean): boolean => hasTray || settings.remote.enabled;
 
 /** An absolute folder: /x, C:\\x or C:/x, or a UNC share. */
 const isFolder = (value: unknown): value is string =>
