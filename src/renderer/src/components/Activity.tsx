@@ -134,7 +134,7 @@ export const WorkAccordion = memo(function WorkAccordion({
         {!compact && layout.work.map((block) => {
           if (block.kind === "activity") {
             const live = run.live && block === run.blocks.at(-1);
-            const visible = open ? block.steps : block.steps.filter((step) => step.kind === "tool" || (live && step === lastStep && step.kind === "steer"));
+            const visible = open ? block.steps : block.steps.filter((step) => step.kind !== "steer" || (live && step === lastStep));
             if (!visible.length) return null;
             return (
               <div key={block.key} className="flex flex-col gap-0.5">
@@ -159,25 +159,36 @@ const StepView = memo(function StepView({ step, cwd, home, live }: { step: Step;
   return <ToolRow step={step} cwd={cwd} home={home} live={live} />;
 });
 
-/**
- * Thinking reads like pi's terminal: the whole text inline, italic and muted, no label or toggle. While it streams it is
- * plain text, a paragraph per blank-line run in the same `.prose` box so the spacing matches, and it becomes Markdown
- * once the block ends: parsing it on every frame cost as much as the answer does.
- */
+/** Each block opens independently, even when the whole transcript is expanded. */
 function ThinkingStep({ step }: { step: Extract<Step, { kind: "thinking" }> }) {
-  if (!step.text.trim()) {
+  const [open, setOpen] = useState(false);
+  if (!step.text.trim() && (!step.streaming || step.redacted)) {
     return step.redacted ? <div className="px-1.5 py-1 text-[12.5px] text-faint italic">Thinking (redacted)</div> : null;
   }
   return (
-    <div className="thinking px-1.5 py-1.5">
-      {step.streaming ? (
-        <div className="prose selectable">
-          {step.text.trim().split(/\n\s*\n/).map((paragraph, index) => (
-            <p key={index} className="whitespace-pre-wrap">{paragraph}</p>
-          ))}
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="group flex items-center gap-2 rounded-lg py-1 touch:min-h-9 text-[13.5px] text-muted transition-colors hover:text-fg"
+      >
+        {step.streaming ? <PiSpinner size={15} /> : <Sparkles size={15} />}
+        Thinking
+        <ChevronRight size={13} className={`text-faint transition-transform group-hover:text-fg ${open ? "rotate-90" : ""}`} />
+      </button>
+      {open && (
+        <div className="thinking ml-[7px] border-l border-line py-1 pl-4">
+          {step.streaming ? (
+            <div className="prose selectable">
+              {step.text.trim().split(/\n\s*\n/).map((paragraph, index) => (
+                <p key={index} className="whitespace-pre-wrap">{paragraph}</p>
+              ))}
+            </div>
+          ) : (
+            <Markdown text={step.text} />
+          )}
         </div>
-      ) : (
-        <Markdown text={step.text} />
       )}
     </div>
   );

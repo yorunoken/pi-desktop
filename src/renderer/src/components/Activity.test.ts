@@ -28,10 +28,9 @@ describe("WorkAccordion", () => {
     for (const key of Object.keys(expanded)) delete expanded[key];
   });
 
-  it("shows streaming thinking as plain paragraphs and finished thinking as Markdown", () => {
+  it("offers collapsed thinking while streaming and after the block ends", () => {
     const render = (state: SessionState) => {
       const run = createRunDeriver()(state).at(-1)!;
-      expanded[`work:${run.key}:working`] = true;
       return renderToStaticMarkup(createElement(WorkAccordion, { run, layout: layoutRun(run), cwd: "/repo", home: "/home", renderBlock: () => null }));
     };
     const thought = "  **Weigh** `a`\nagainst b\n\n \n\nThen c.  ";
@@ -42,13 +41,12 @@ describe("WorkAccordion", () => {
       { type: "message_update", assistantMessageEvent: { type: "thinking_start", contentIndex: 0 } },
       { type: "message_update", assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: thought } },
     ] as SessionEvent[]);
-    const plain = render(streaming);
-    expect(plain).toContain('<div class="prose selectable"><p class="whitespace-pre-wrap">**Weigh** `a`\nagainst b</p><p class="whitespace-pre-wrap">Then c.</p></div>');
-    expect(plain).not.toContain("data-markdown");
     const ended = play([{ type: "message_update", assistantMessageEvent: { type: "thinking_end", contentIndex: 0, content: thought } }] as SessionEvent[], streaming);
-    const markdown = render(ended);
-    expect(markdown).toContain(`<div data-markdown="">${thought}</div>`);
-    expect(markdown).not.toContain("whitespace-pre-wrap");
+    for (const state of [streaming, ended]) {
+      const markup = render(state);
+      expect(markup).toContain(">Thinking<");
+      expect(markup).not.toContain("Weigh");
+    }
   });
 
   it("reads the same summary and rows after a live rebuild that kept unchanged steps", () => {
@@ -111,7 +109,7 @@ describe("WorkAccordion", () => {
     expanded[`work:${run.key}:working`] = true;
     expect(render()).toBe("Worked for 22s");
     expanded[`work:${run.key}:done`] = true;
-    expect(render()).toMatch(/Options.*Checking.*Ran make/);
+    expect(render()).toMatch(/Thinking Checking Ran make/);
   });
 
   it("starts a running call's timeout pie empty, though the shared clock trails the call's start", () => {
