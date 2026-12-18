@@ -405,8 +405,7 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 520,
     show: false,
-    // macOS draws its traffic lights into pi-gna's own title band; elsewhere the native frame stays, menu bar on Alt.
-    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 18 } } : { autoHideMenuBar: true }),
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 18 } } : {}),
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#161618" : "#f1f1f0",
     webPreferences: {
       preload: join(import.meta.dirname, "../preload/index.cjs"),
@@ -418,6 +417,7 @@ function createWindow(): void {
     },
   });
   if (background) {
+  if (process.platform !== "darwin") window.setMenuBarVisibility(false);
     window.setOpacity(0);
     window.setIgnoreMouseEvents(true);
   }
@@ -687,6 +687,7 @@ function applySettings(next: Settings): Promise<void> {
   const appearance = applyAppearance();
   buildMenu(next.features);
   syncKeepAwake();
+  if (process.platform !== "darwin" && window && !window.isDestroyed()) window.setMenuBarVisibility(false);
   autocomplete.minProb = next.autocompleteMinProb;
   autocomplete.setEnabled(next.autocomplete);
   dictation.setEnabled(next.dictation);
