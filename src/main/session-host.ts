@@ -1,5 +1,5 @@
 // Maps renderer handles to pi processes and forwards their records to the window.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, rmdir, stat } from "node:fs/promises";
 import { availableParallelism, loadavg } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
@@ -34,6 +34,7 @@ const APPROVAL_TIMEOUT_MS = 10 * 60_000;
 const RESOLVED_KEPT = 200;
 /** Commands that read or change pi's queues or run state: serialized with `interrupt` and `editQueue`. */
 const ORDERED = new Set<RpcCommand["type"]>(["set_sandbox", "prompt", "steer", "follow_up", "clear_queue", "abort"]);
+const SHELL_RETRY_WINDOW = 10;
 /** The desktop window: trusted, the default caller. */
 const DESKTOP: HostCtx = { caller: "desktop", clientId: "desktop", bootId: "" };
 const HANDLE = /^[a-z0-9]{6,32}$/;
@@ -432,11 +433,46 @@ export class SessionHost {
 
   /** What a chat's pi says goes to its state and clients; its exit ends the chat (after its history, while loading). */
   private rpcHandlers(handle: string, tag: string, pi: () => PiProcess, abandoned = () => false): PiProcessHandlers {
+    const shellTurns: { failed: boolean; outputs: Set<string> }[] = [];
+    let stopping = false;
     return {
       onRecords: (records) => {
         if (abandoned() || this.live.get(handle)?.replacing) return;
         const shown = this.yolo() && !this.live.get(handle)?.guarded ? records.filter((record) => !this.autoApprove(pi(), tag, record)) : records;
         this.push(handle, shown.map((record) => ({ kind: "rpc", record: leanRecord(record) })));
+        for (const record of records) {
+          if (record.type === "agent_start" || record.type === "agent_end" || (record.type === "message_end" && record.message.role === "user")) {
+            shellTurns.length = 0;
+            stopping = false;
+          }
+          if (record.type !== "turn_end" || stopping) continue;
+          const results = record.toolResults;
+          if (!results?.length || results.some((result) => result.toolName !== "bash" && result.toolName !== "project_bash")) {
+            shellTurns.length = 0;
+            continue;
+          }
+          const outputs = new Set<string>();
+          for (const result of results) {
+            const text = result.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n").trim();
+            if (text) outputs.add(createHash("sha256").update(text).digest("hex"));
+          }
+          shellTurns.push({ failed: results.every((result) => result.isError), outputs });
+          if (shellTurns.length > SHELL_RETRY_WINDOW) shellTurns.shift();
+          const failures = shellTurns.filter((turn) => turn.failed).length;
+          const repeated = failures >= 3 && [...outputs].some((output) =>
+            shellTurns.filter((turn) => turn.outputs.has(output)).length >= 3);
+          if (repeated || (shellTurns.length >= 5 && shellTurns.slice(-5).every((turn) => turn.failed))) stopping = true;
+        }
+        if (stopping && shellTurns.length && !abandoned() && this.live.get(handle)?.state.running) {
+          shellTurns.length = 0;
+          void pi().send({ type: "abort" }).then((response) => {
+            if (!response.success || abandoned() || this.live.get(handle)?.pi !== pi()) return;
+            this.push(handle, [{ kind: "rpc", record: {
+              type: "extension_ui_request", id: randomUUID(), method: "notify", notifyType: "warning",
+              message: "Stopped after repeated shell failures. Check the last result before retrying.",
+            } }]);
+          });
+        }
         if (records.some((record) => record.type === "agent_settled")) {
           const state = this.live.get(handle)?.state;
           if (state?.sandbox === "protected") {

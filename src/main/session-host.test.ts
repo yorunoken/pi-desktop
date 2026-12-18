@@ -1074,6 +1074,38 @@ describe("command semantics", () => {
     expect((await host.command(handle, { type: "bash", command: "pwd" })).success).toBe(false);
   });
 
+  it("stops repeated shell failures across turns even when a pipeline sometimes reports success", async () => {
+    const { pi, events } = await setup({ ...base, sandbox: "unrestricted" });
+    const send = vi.fn(async () => undefined);
+    fake.send = send;
+    pi.handlers.onRecords([rec("agent_start")]);
+    for (let i = 0; i < 6; i++) {
+      const isError = i % 2 === 0;
+      const toolResult = { toolName: "bash", isError, content: [{ type: "text", text: isError ? "Command exited with code 1" : "Device request unsupported" }] };
+      pi.handlers.onRecords([rec("turn_end", { toolResults: [toolResult] })]);
+    }
+    expect(send.mock.calls).toHaveLength(1);
+    expect(send).toHaveBeenCalledWith({ type: "abort" }, pi);
+    await vi.waitFor(() => expect(events).toContainEqual(expect.objectContaining({
+      kind: "rpc", record: expect.objectContaining({ method: "notify", notifyType: "warning" }),
+    })));
+  });
+
+  it("allows repeated successful shell checks and resets the retry count on a new user message", async () => {
+    const { pi } = await setup();
+    const send = vi.fn(async () => undefined);
+    fake.send = send;
+    pi.handlers.onRecords([rec("agent_start")]);
+    const turn = (isError: boolean, text: string) => rec("turn_end", {
+      toolResults: [{ toolName: "bash", isError, content: [{ type: "text", text }] }],
+    });
+    for (let i = 0; i < 12; i++) pi.handlers.onRecords([turn(false, "Still building")]);
+    for (let i = 0; i < 4; i++) pi.handlers.onRecords([turn(true, `Different error ${i}`)]);
+    pi.handlers.onRecords([rec("message_end", { message: { role: "user", content: "Try a different device", timestamp: 0 } })]);
+    for (let i = 0; i < 4; i++) pi.handlers.onRecords([turn(true, `New error ${i}`)]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("with yolo on, allows approvals without a card and leaves the rest to the user", async () => {
     const { host, handle, events, pi, yolo } = await setup();
     yolo.on = true;
