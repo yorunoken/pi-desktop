@@ -10,7 +10,7 @@ import { THREAD_LIMITS, type ThreadsRequest, type ThreadsResponse } from "../src
 const BRIDGE = process.env.PIGNA_BRIDGE;
 const TOKEN = process.env.PIGNA_TOKEN;
 
-const ABOUT = "Threads are the user's chats in pi-gna (this one included), each with its own agent and session file. ";
+const ABOUT = "Threads are the user's chats in Pi Desktop (this one included), each with its own agent and session file. ";
 
 export default function (pi: ExtensionAPI) {
   if (!BRIDGE || !TOKEN) return;
@@ -23,7 +23,7 @@ export default function (pi: ExtensionAPI) {
       signal,
     });
     const data = (await response.json()) as ThreadsResponse & { error?: string };
-    if (!response.ok) throw new Error(data.error ?? `pi-gna returned ${response.status}`);
+    if (!response.ok) throw new Error(data.error ?? `Pi Desktop returned ${response.status}`);
     return { content: [{ type: "text" as const, text: data.text }], details: {} };
   }
 

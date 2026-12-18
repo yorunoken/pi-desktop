@@ -20,7 +20,7 @@ export default function (pi: ExtensionAPI) {
       signal,
     });
     const data = (await response.json()) as { text?: string; error?: string };
-    if (!response.ok) throw new Error(data.error ?? `pi-gna returned ${response.status}`);
+    if (!response.ok) throw new Error(data.error ?? `Pi Desktop returned ${response.status}`);
     return { content: [{ type: "text" as const, text: data.text ?? "" }], details: {} };
   }
 
@@ -28,7 +28,7 @@ export default function (pi: ExtensionAPI) {
     name: "atp_pause",
     label: "Pause ATP plan",
     description:
-      "Pause pi-gna's runner for an ATP plan before changing it: no new node is claimed until atp_resume. Waits (up to 4 minutes) until no worker holds a node, then returns; if a worker is still running then, it says which and the plan stays paused: call atp_pause again to keep waiting.",
+      "Pause Pi Desktop's runner for an ATP plan before changing it: no new node is claimed until atp_resume. Waits (up to 4 minutes) until no worker holds a node, then returns; if a worker is still running then, it says which and the plan stays paused: call atp_pause again to keep waiting.",
     promptGuidelines: ["Call atp_pause before changing a running ATP plan with the librarian, and atp_resume right after the change."],
     executionMode: "sequential",
     parameters: Type.Object({ plan }),
@@ -40,7 +40,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "atp_resume",
     label: "Resume ATP plan",
-    description: "Let pi-gna's runner claim nodes of an ATP plan again after atp_pause. A plan the user stopped stays stopped until they start it.",
+    description: "Let Pi Desktop's runner claim nodes of an ATP plan again after atp_pause. A plan the user stopped stays stopped until they start it.",
     executionMode: "sequential",
     parameters: Type.Object({ plan }),
     async execute(_id, params, signal) {

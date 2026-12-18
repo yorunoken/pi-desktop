@@ -30,7 +30,7 @@ const TOKEN = process.env.PIGNA_TOKEN;
 const SEQUENTIAL = "sequential" as const;
 
 const ABOUT =
-  "The browser is a pane inside pi-gna that the user can see; use it to check local dev servers and web pages. ";
+  "The user can see the browser pane. Use it to check local dev servers and web pages. ";
 const TAB = "Window tab id from browser_window; default is your current tab";
 const REF = "Element ref from browser_snapshot";
 
@@ -88,7 +88,7 @@ export default function (pi: ExtensionAPI) {
     executionMode: SEQUENTIAL,
     name: "browser_open",
     label: "Open in browser",
-    description: `${ABOUT}Open a URL (for example http://localhost:5173) in the pi-gna browser and return a snapshot of the page with numbered element refs for browser_click and browser_type. A local file path (absolute, ~/, relative to the project, file://, optionally path:line) opens a rendered preview tab for pdf, images, docx, pptx, xlsx, markdown, html and code; browser_snapshot, browser_screenshot and browser_evaluate work on it like any page. To script the pane with a CDP client instead, $PIGNA_CDP is a CDP endpoint whose pages are this chat's tabs; for browser-use run \`BU_CDP_WS=$PIGNA_CDP BU_NAME=pigna-\${PIGNA_TOKEN:0:8} browser-use\` (it opens its own tab in the pane).`,
+    description: `${ABOUT}Open a URL (for example http://localhost:5173) in the browser pane and return a snapshot of the page with numbered element refs for browser_click and browser_type. A local file path (absolute, ~/, relative to the project, file://, optionally path:line) opens a rendered preview tab for pdf, images, docx, pptx, xlsx, markdown, html and code; browser_snapshot, browser_screenshot and browser_evaluate work on it like any page. To script the pane with a CDP client instead, $PIGNA_CDP is a CDP endpoint whose pages are this chat's tabs; for browser-use run \`BU_CDP_WS=$PIGNA_CDP BU_NAME=pigna-\${PIGNA_TOKEN:0:8} browser-use\` (it opens its own tab in the pane).`,
     parameters: Type.Object({
       url: Type.String({ description: "URL to open (bare localhost:PORT works), or a local file path to preview" }),
       newTab: Type.Optional(Type.Boolean({ description: "Open in a new tab instead of reusing this session's tab" })),
@@ -383,7 +383,7 @@ export default function (pi: ExtensionAPI) {
     executionMode: SEQUENTIAL,
     name: "browser_record",
     label: "Browser record",
-    description: `${ABOUT}Record a video of your tab: op "start", then act on the page (your clicks, hovers and drags show as a pointer), then op "stop", which saves an MP4 and returns its path; link it in your reply as [recording](path) so the user can play it. Use it to show a flow, a bug or an animation. save sets the file (absolute, ~/ or relative to the working directory; default the Videos/pi-gna folder). op "status" says whether it is recording. A recording stops by itself after 10 minutes.`,
+    description: `${ABOUT}Record a video of your tab: op "start", then act on the page (your clicks, hovers and drags show as a pointer), then op "stop", which saves an MP4 and returns its path; link it in your reply as [recording](path) so the user can play it. Use it to show a flow, a bug or an animation. save sets the file (absolute, ~/ or relative to the working directory; defaults to a subfolder of Videos). op "status" says whether it is recording. A recording stops by itself after 10 minutes.`,
     parameters: Type.Object({
       op: Type.Union([Type.Literal("start"), Type.Literal("stop"), Type.Literal("status")]),
       save: Type.Optional(Type.String({ description: "Where to save the video (stop only)" })),

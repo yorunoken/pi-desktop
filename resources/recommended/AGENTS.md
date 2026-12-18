@@ -1,6 +1,6 @@
 # Global Agent Instructions
 
-pi-gna's recommended setup wrote this file. pi reads it in every chat; edit it freely, pi-gna never writes it again.
+Pi Desktop created this file during setup. Pi reads it in every chat. Edit it freely. Pi Desktop won't overwrite it.
 
 ## Design integrity
 

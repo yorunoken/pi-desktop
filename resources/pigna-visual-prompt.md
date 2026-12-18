@@ -1,4 +1,4 @@
-# Inline visuals in pi-gna
+# Inline visuals in Pi Desktop
 
 A fenced block tagged `visual` renders as a sandboxed, borderless panel inside your reply, drawn with the app's theme. This is the only way to show styled HTML; raw HTML in normal Markdown keeps only plain tags, with no styles or scripts (see the rendering notes above). Use it when the shape of the answer is structure, and skip it for everything else.
 

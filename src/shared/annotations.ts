@@ -21,7 +21,7 @@ export function formatAnnotations(annotations: Annotation[]): string {
     annotations.some((a) => a.line) && "A file line is where the element, or the Markdown block holding it, starts.",
     annotations.some((a) => a.image) && "Attached images are crops of the commented elements, in order.",
   ].filter(Boolean);
-  return `<browser-comments>\nThe user commented on elements in the pi-gna browser or a file preview.${notes.map((n) => ` ${n}`).join("")}\n${items.join("\n")}\n</browser-comments>`;
+  return `<browser-comments>\nThe user commented on elements in the Pi Desktop browser or a file preview.${notes.map((n) => ` ${n}`).join("")}\n${items.join("\n")}\n</browser-comments>`;
 }
 
 export const MAX_ANNOTATIONS = 20;

@@ -164,6 +164,6 @@ export function themeRoute(store: ThemeStore, settings: SettingsStore, cwdOf: (h
     }
     const where = scope === "global" ? "every project without its own value" : project;
     const verb = Object.keys(patch).length ? "Applied. The theme" : "The theme";
-    return { text: `${verb} of ${scope === "global" ? "pi-gna" : "this project"} (used for ${where}) is now:\n${describe(scope, await store.get(), await settings.get())}` };
+    return { text: `${verb} of ${scope === "global" ? "Pi Desktop" : "this project"} (used for ${where}) is now:\n${describe(scope, await store.get(), await settings.get())}` };
   };
 }

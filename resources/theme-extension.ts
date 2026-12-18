@@ -27,14 +27,14 @@ export default function (pi: ExtensionAPI) {
     name: "set_theme",
     label: "Set theme",
     description:
-      "Change how pi-gna looks: appearance mode, fonts, colors for light and dark mode, the wallpaper behind a new chat and the project's logo. Pass only the fields to change: missing fields stay as they are, null resets a field. Scope project (the default) themes only this project (its card worktrees too) over the global theme; scope global themes every project. Call it with no fields to read the current theme. Returns the full resulting theme.",
+      "Change how Pi Desktop looks: appearance mode, fonts, colors for light and dark mode, the wallpaper behind a new chat and the project's logo. Pass only the fields to change: missing fields stay as they are, null resets a field. Scope project (the default) themes only this project (its card worktrees too) over the global theme; scope global themes every project. Call it with no fields to read the current theme. Returns the full resulting theme.",
     promptGuidelines: [
-      "Use set_theme only when the user asks to change how pi-gna or this project looks. Keep colors readable: fg must contrast with background and panel in each mode, and set both light and dark palettes unless the user wants one mode. Wallpaper and logo images are files inside the project (path relative to it); create or find the file first. Fonts are installed family names on each device (missing fonts fall back to the system font); nothing is downloaded.",
+      "Use set_theme only when the user asks to change how Pi Desktop or this project looks. Keep colors readable: fg must contrast with background and panel in each mode, and set both light and dark palettes unless the user wants one mode. Wallpaper and logo images are files inside the project (path relative to it); create or find the file first. Fonts are installed family names on each device (missing fonts fall back to the system font); nothing is downloaded.",
     ],
     executionMode: "sequential",
     parameters: Type.Object({
       scope: Type.Optional(Type.Union([Type.Literal("project"), Type.Literal("global")], { description: "project (default): only this project; global: every project without its own value" })),
-      preset: Type.Optional(Type.Union([...THEME_PRESETS.map(({ id }) => Type.Literal(id)), Type.Null()], { description: "Named palette for both modes. original is classic pi-gna; null inherits. For a clean switch also pass font:null and colors:null; otherwise existing custom edits remain. Wallpaper, logo and mode stay unchanged." })),
+      preset: Type.Optional(Type.Union([...THEME_PRESETS.map(({ id }) => Type.Literal(id)), Type.Null()], { description: "Named palette for both modes. original restores the default palette; null inherits. For a clean switch also pass font:null and colors:null; otherwise existing custom edits remain. Wallpaper, logo and mode stay unchanged." })),
       base: Type.Optional(Type.Union([Type.Union(THEMES.map((theme) => Type.Literal(theme))), Type.Null()], { description: `Appearance mode: ${THEMES.join(", ")} (system follows each device); ${resettable}` })),
       font: Type.Optional(
         Type.Union([
@@ -78,7 +78,7 @@ export default function (pi: ExtensionAPI) {
         signal,
       });
       const data = (await response.json()) as ThemeResponse & { error?: string };
-      if (!response.ok) throw new Error(data.error ?? `pi-gna returned ${response.status}`);
+      if (!response.ok) throw new Error(data.error ?? `Pi Desktop returned ${response.status}`);
       return { content: [{ type: "text" as const, text: data.text }], details: {} };
     },
   });

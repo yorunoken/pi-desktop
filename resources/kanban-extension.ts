@@ -10,7 +10,7 @@ const BRIDGE = process.env.PIGNA_BRIDGE;
 const TOKEN = process.env.PIGNA_TOKEN;
 
 const ABOUT =
-  "The Kanban board in pi-gna holds this project's tasks as cards in columns todo, in_progress, in_review and done; the user watches it. ";
+  "The Kanban board in Pi Desktop holds this project's tasks as cards in columns todo, in_progress, in_review and done; the user watches it. ";
 const column = (description: string) => Type.Optional(StringEnum(COLUMNS, { description }));
 const tags = (description: string) =>
   Type.Optional(
@@ -31,7 +31,7 @@ export default function (pi: ExtensionAPI) {
       signal,
     });
     const data = (await response.json()) as KanbanResponse & { error?: string };
-    if (!response.ok) throw new Error(data.error ?? `pi-gna returned ${response.status}`);
+    if (!response.ok) throw new Error(data.error ?? `Pi Desktop returned ${response.status}`);
     return { content: [{ type: "text" as const, text: data.text }], details: { card: data.card } };
   }
 
@@ -40,7 +40,7 @@ export default function (pi: ExtensionAPI) {
     label: "Kanban board",
     description: `${ABOUT}List the board's cards by column with their ids and latest report, or pass card to read one card in full (notes and reports).`,
     promptGuidelines: [
-      "When you work on a card from the pi-gna Kanban board (the user's message names it, or they ask you to take one), keep it current: kanban_update with column in_progress when you start and in_review with a short report for the user when you finish. Do not create, claim or move cards otherwise.",
+      "When you work on a card from the Pi Desktop Kanban board (the user's message names it, or they ask you to take one), keep it current: kanban_update with column in_progress when you start and in_review with a short report for the user when you finish. Do not create, claim or move cards otherwise.",
       "A chat can work on several cards; when this chat has more than one, pass card to kanban_update to say which one.",
       "When a reply mentions a card, link it in place as [label](card:<id>) so it opens the card; a bare id in backticks renders as code, not a link.",
     ],

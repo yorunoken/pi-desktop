@@ -192,7 +192,7 @@ export function workerMessage(runtime: {
   const { claim } = runtime;
   const cli = `${runtime.python ?? "python3"} '${runtime.librarian}'`;
   return [
-    "### Runtime Context (Injected by pi-gna's ATP runner)",
+    "### Runtime Context (Injected by Pi Desktop's ATP runner)",
     `- project_root: ${runtime.project}`,
     `- plan_path: ${runtime.plan}`,
     `- agent_id: ${ATP_CONFIG.agentId}`,

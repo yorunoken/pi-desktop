@@ -1,6 +1,6 @@
 ---
 name: inline-visuals
-description: Craft guide for pi-gna's inline `visual` fences beyond simple charts. Read it before building a dashboard or report (several charts of usage, CI, a release or other metrics), drawing a technical illustration (a cutaway, section or exploded view of an engine, device, circuit or building), an animated flow with kit.player, a UI mock of a product change, or any visual that shows local images. Has the techniques, worked examples and a pre-send checklist.
+description: Craft guide for Pi Desktop's inline `visual` fences beyond simple charts. Read it before building a dashboard or report (several charts of usage, CI, a release or other metrics), drawing a technical illustration (a cutaway, section or exploded view of an engine, device, circuit or building), an animated flow with kit.player, a UI mock of a product change, or any visual that shows local images. Has the techniques, worked examples and a pre-send checklist.
 ---
 
 # Inline visuals: dashboards, illustrations, animation, mocks
@@ -88,7 +88,7 @@ When the user asks for a dashboard, report or overview, answer as a short report
 
 ## Local images
 
-`<img src="path">` and, inside an `<svg>`, `<image href="path" x y width height>` show an image file from this machine: absolute or relative to the project; png, jpg, gif, webp, avif or svg; up to 20 MB. pi-gna reads the file and inlines it, so the image does not count toward the 64 KB cap. Write the path literally in the markup: a path set from a script (`img.src = ...`) is not seen. Remote URLs never load.
+`<img src="path">` and, inside an `<svg>`, `<image href="path" x y width height>` show an image file from this machine: absolute or relative to the project; png, jpg, gif, webp, avif or svg; up to 20 MB. Pi Desktop reads the file and inlines it, so the image does not count toward the 64 KB cap. Write the path literally in the markup: a path set from a script (`img.src = ...`) is not seen. Remote URLs never load.
 
 Use real images the work produced: a screenshot you saved (`browser_screenshot` with `save`), a generated render, a photo in the project. Size them with `width`/`height` or CSS; inside an SVG, place them in the drawing's coordinates. Never use an image for something the SVG can draw (a label, an arrow, a chart).
 
@@ -140,7 +140,7 @@ When the answer explains how a physical or spatial thing is built or works, draw
 ```
 ````
 
-The full version, with blade rows, a combustor, a turbine, V-gutters and local images, is the `illustration` fixture in pi-gna's `scripts/fake-pi-visuals.mjs`.
+The full version, with blade rows, a combustor, a turbine, V-gutters and local images, is the `illustration` fixture in Pi Desktop's `scripts/fake-pi-visuals.mjs`.
 
 ## Animated flows
 
@@ -174,9 +174,9 @@ Draw the whole diagram statically in markup, then let `draw(s)` only set attribu
 
 ## UI mocks
 
-When proposing or weighing a change to a user interface, draw each treatment as a mock rather than describing it. A mock pictures the product being changed, not pi-gna: pi-gna's theme is not in it. Inside a `mock` the kit's pieces start from a neutral light look; make it the product's own by setting the product's real values on the `mock`, read from its code (CSS variables, Tailwind config, theme files): `--canvas` (page), `--panel`, `--raised` (menus, popovers), `--sunken` (inputs), `--line`, `--fg`, `--muted`, `--faint`, `--accent`, `--accent-fg` (text on the accent), `--accent-soft`, `--radius`, `--font-sans`, `--font-mono`, and `color-scheme: dark` for a dark product. Literal colors, fonts and a `<style>` scoped under a class on the mock are fine there when the product needs more than the tokens.
+When proposing or weighing a change to a user interface, draw each treatment as a mock rather than describing it. A mock pictures the product being changed, not Pi Desktop: Pi Desktop's theme is not in it. Inside a `mock` the kit's pieces start from a neutral light look; make it the product's own by setting the product's real values on the `mock`, read from its code (CSS variables, Tailwind config, theme files): `--canvas` (page), `--panel`, `--raised` (menus, popovers), `--sunken` (inputs), `--line`, `--fg`, `--muted`, `--faint`, `--accent`, `--accent-fg` (text on the accent), `--accent-soft`, `--radius`, `--font-sans`, `--font-mono`, and `color-scheme: dark` for a dark product. Literal colors, fonts and a `<style>` scoped under a class on the mock are fine there when the product needs more than the tokens.
 
-- Mock classes: `mock` (a picture of a piece of the product being changed; it drops pi-gna's theme), `field` (on an `<input>`, `<textarea>` or a `<div data-placeholder="...">`), `btn` plus `primary|ghost`, `chip` plus `caret` (pill, e.g. a model picker), `kbd` (key hint), `banner` plus `ok|bad|warn|accent` (notice row; an `end` child holds its actions on the right), `menu` (rows of a title, an optional `hint` under it, an optional `kbd`; `on` highlights one; `<hr>` separates), `anchor` and `popover` plus `up|end` (a panel floating from the `anchor` it sits in, below by default; outside an `anchor` it stays in the flow), `switch` (toggle `<button>`; `on` when set).
+- Mock classes: `mock` (a picture of a piece of the product being changed; it drops Pi Desktop's theme), `field` (on an `<input>`, `<textarea>` or a `<div data-placeholder="...">`), `btn` plus `primary|ghost`, `chip` plus `caret` (pill, e.g. a model picker), `kbd` (key hint), `banner` plus `ok|bad|warn|accent` (notice row; an `end` child holds its actions on the right), `menu` (rows of a title, an optional `hint` under it, an optional `kbd`; `on` highlights one; `<hr>` separates), `anchor` and `popover` plus `up|end` (a panel floating from the `anchor` it sits in, below by default; outside an `anchor` it stays in the flow), `switch` (toggle `<button>`; `on` when set).
 - Mock interactions need no script: `data-toggle="id1 id2"` on a button flips those elements' `hidden` (open a `popover` that starts `hidden`, or swap a mock between two states); a click elsewhere in the same `mock`, or Escape, closes an open `popover` that has an id (other mocks keep their state). `data-dismiss` hides its nearest `banner`, `popover`, `menu` or `card` (`data-dismiss="id"` hides that element). A `switch` flips `on` and fires a bubbling `switch` event with the new state in `detail`.
 
 Put each treatment under a `head` naming it ("2. One merged banner") with a `hint` saying when it shows or what is open; stack them, or use `tabs` for more than 3. Mock only the region that changes plus enough context to place it (the composer under a banner, not the whole window), with the real labels, copy and states read from the code, and the same placeholder content in every treatment so they compare. Show the state that matters open (a `popover` without `hidden`; it floats over what is next to it, so give an `up` one content above it to cover, not the previous mock), and make the rest clickable with `data-toggle`. In the prose, say which treatment you recommend and why.

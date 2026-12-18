@@ -17,7 +17,7 @@ export class SettingsStore extends JsonStore<Settings, SettingsOp> {
    * its tools. */
   gate(feature: Feature, route: Route): Route {
     return async (handle, body) => {
-      if (!(await this.get()).features[feature]) throw bridgeError(403, `${FEATURE_LABELS[feature]} is turned off in pi-gna's Settings`);
+      if (!(await this.get()).features[feature]) throw bridgeError(403, `${FEATURE_LABELS[feature]} is turned off in Pi Desktop's Settings`);
       return route(handle, body);
     };
   }

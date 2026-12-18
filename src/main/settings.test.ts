@@ -24,7 +24,7 @@ describe("SettingsStore", () => {
 
     await settings.apply({ type: "feature", feature: "kanban", enabled: false });
     expect(changed).toHaveBeenCalledOnce();
-    await expect(gated("h", {})).rejects.toMatchObject({ status: 403, message: "Kanban is turned off in pi-gna's Settings" });
+    await expect(gated("h", {})).rejects.toMatchObject({ status: 403, message: "Kanban is turned off in Pi Desktop's Settings" });
     expect(route).toHaveBeenCalledOnce();
 
     await settings.flushed();

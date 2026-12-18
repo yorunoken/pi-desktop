@@ -98,7 +98,7 @@ async function send(sessions: SessionSummary[], chat: { path: string; cwd: strin
     started: `Sent to ${to}: it was idle and started a run on it.`,
     steer: `Sent to ${to}: it is running and gets the message after its current tool call.`,
     followUp: `Sent to ${to}: it is running and gets the message when its run ends.`,
-    opening: `Sent to ${to}: it was closed, so pi-gna is opening it and will start a run on the message.`,
+    opening: `Sent to ${to}: it was closed, so Pi Desktop is opening it and will start a run on the message.`,
   }[outcome];
   return `${what} It knows the message is from thread ${from.id}. This does not wait for an answer: check later with thread_read.`;
 }

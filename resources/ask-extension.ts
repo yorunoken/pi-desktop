@@ -21,14 +21,14 @@ export default function (pi: ExtensionAPI) {
       signal,
     });
     const data = (await response.json()) as AskResponse & { error?: string };
-    if (!response.ok) throw new Error(data.error ?? `pi-gna returned ${response.status}`);
+    if (!response.ok) throw new Error(data.error ?? `Pi Desktop returned ${response.status}`);
     return data;
   }
 
   pi.registerTool({
     name: "ask_user",
     label: "Ask the user",
-    description: `Stop and ask the user up to ${ASK_LIMITS.questions} questions in pi-gna, one at a time on a card in place of their message box. Each question is single or multiple choice over its options, with an optional free-form answer ("Something else…"), or free form only (no options). Give each question a default: the answer you would pick yourself. A countdown (default ${ASK_DEFAULT_TIMEOUT_SEC}s) sends the defaults when the user does not respond; it stops as soon as they touch the card. Returns each answer, marked (default) or (skipped) when the user did not choose it, and "(not answered)" when there was nothing to take.`,
+    description: `Stop and ask the user up to ${ASK_LIMITS.questions} questions in Pi Desktop, one at a time on a card in place of their message box. Each question is single or multiple choice over its options, with an optional free-form answer ("Something else…"), or free form only (no options). Give each question a default: the answer you would pick yourself. A countdown (default ${ASK_DEFAULT_TIMEOUT_SEC}s) sends the defaults when the user does not respond; it stops as soon as they touch the card. Returns each answer, marked (default) or (skipped) when the user did not choose it, and "(not answered)" when there was nothing to take.`,
     promptGuidelines: [
       "Use ask_user when a decision is the user's to make and guessing wrong would waste real work (which approach, scope, a destructive or outward step); not for things you can find out yourself, and not to confirm what the user already said. Ask everything you need in one call.",
       "Give every ask_user question a default, the option you would choose, so the work goes on if the user is away. An answer marked (default) was not chosen by the user: say so where it matters.",
@@ -64,7 +64,7 @@ export default function (pi: ExtensionAPI) {
     }),
     async execute(_id, params, signal) {
       const started = await call({ action: "start", params: params as AskParams }, signal);
-      if (!("id" in started)) throw new Error("pi-gna did not take the questions");
+      if (!("id" in started)) throw new Error("Pi Desktop did not take the questions");
       const { id } = started;
       try {
         for (;;) {

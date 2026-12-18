@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review a GitHub pull request by number or URL with the GitHub CLI, without touching the user's checkout. Use when asked to review a PR (pi-gna's GitHub page starts these chats), to check a PR's diff for bugs, regressions, security problems and missing tests, or to give a merge recommendation. Findings stay in the chat; nothing is posted to GitHub unless the user asks.
+description: Review a GitHub pull request by number or URL with the GitHub CLI, without touching the user's checkout. Use when asked to review a PR (Pi Desktop's GitHub page starts these chats), to check a PR's diff for bugs, regressions, security problems and missing tests, or to give a merge recommendation. Findings stay in the chat; nothing is posted to GitHub unless the user asks.
 ---
 
 # PR review

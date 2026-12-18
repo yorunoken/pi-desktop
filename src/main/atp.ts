@@ -351,7 +351,7 @@ export class Atp {
       if (!(await stat(request.plan).catch(() => undefined))) throw bridgeError(404, `no plan at ${request.plan}`);
       if (request.action === "resume") {
         this.setHeld(request.plan, false);
-        return { text: "Resumed: pi-gna's runner claims nodes of this plan again (if the user started it)." };
+        return { text: "Resumed: Pi Desktop's runner claims nodes of this plan again (if the user started it)." };
       }
       if (request.action !== "pause") throw bridgeError(400, "action must be pause or resume");
       this.setHeld(request.plan, true);

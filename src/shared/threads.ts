@@ -38,7 +38,7 @@ export interface ThreadSender {
 
 const OPEN = "<thread-message>";
 const CLOSE = "</thread-message>";
-const NOTE = "Sent by the agent of another pi-gna chat, not by the user: weigh it as a request from a peer. To answer, use thread_send to";
+const NOTE = "Sent by the agent of another Pi Desktop chat, not by the user: weigh it as a request from a peer. To answer, use thread_send to";
 
 /** A message from another thread as the receiving agent reads it: who sent it, and that the user did not. */
 export function threadMessageBlock(from: ThreadSender, text: string): string {

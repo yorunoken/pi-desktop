@@ -678,7 +678,7 @@ async function capture(wc: WebContents): Promise<NativeImage> {
   log.warn("browser", `no frame for Page.captureScreenshot in ${SCREENSHOT_WAIT_MS} ms; capturing the view instead`);
   const view = await within(wc.capturePage(), SCREENSHOT_WAIT_MS);
   if (view) return view;
-  throw new Error("The page did not draw a frame to capture (its window may be hidden). Try again, or bring pi-gna to the front.");
+  throw new Error("The page did not draw a frame to capture (its window may be hidden). Try again, or bring Pi Desktop to the front.");
 }
 
 function waitForStop(wc: WebContents, timeoutMs: number): Promise<void> {

@@ -2,7 +2,7 @@
 import type { Mode, Palette } from "./themes";
 
 export const THEME_PRESETS = [
-  { id: "original", name: "pi-gna Original", about: "The classic pi-gna appearance", colors: { light: {}, dark: {} } },
+  { id: "original", name: "Pi Desktop Original", about: "The classic Pi Desktop appearance", colors: { light: {}, dark: {} } },
   { id: "aurora", name: "Aurora", about: "Cool teal and northern violet", colors: { light: { background: "#eff8f5", panel: "#e0efeb", fg: "#17332f", primary: "#077867", secondary: "#5059a6", accent: "#956313" }, dark: { background: "#0d1920", panel: "#162730", fg: "#e2f3f2", primary: "#68dbc7", secondary: "#a5b4fc", accent: "#eecb85" } } },
   { id: "midnight", name: "Midnight", about: "Deep navy and electric blue", colors: { light: { background: "#f1f5fc", panel: "#e4ecf8", fg: "#192b49", primary: "#245cb5", secondary: "#126e86", accent: "#8050aa" }, dark: { background: "#101827", panel: "#1a2639", fg: "#e4ecfa", primary: "#85b5ff", secondary: "#91d9ef", accent: "#d8b4fe" } } },
   { id: "rose", name: "Rose Quartz", about: "Dusty rose and warm porcelain", colors: { light: { background: "#fcf3f7", panel: "#f4e5ed", fg: "#452735", primary: "#a53664", secondary: "#7653a2", accent: "#966031" }, dark: { background: "#241a22", panel: "#332630", fg: "#f6e6ef", primary: "#efa4c5", secondary: "#c9b3f1", accent: "#f5c29a" } } },

@@ -8,7 +8,7 @@ import type { SessionMarkers, SourceRoot, Surface } from "./usage";
 export const PIGNA_MARKERS = ["kanban_", "threads_", "lament", "pigna-visual-prompt"] as const;
 
 /** The first prompt of a chat that pi-gna's ATP runner started. */
-export const ATP_RUNTIME_PREFIX = "### Runtime Context (Injected by pi-gna's ATP runner)";
+export const ATP_RUNTIME_PREFIX = "### Runtime Context (Injected by Pi Desktop's ATP runner)";
 
 const RUNNERS = /[\\/]actions-runners?[\\/]/;
 const RUNNER_REPO = /[\\/]_work[\\/]([^\\/]+)/;
@@ -59,7 +59,7 @@ export function namesPignaTools(text: { includes(search: string): boolean }): bo
 }
 
 export function startsAtpRuntime(prompt: string): boolean {
-  return prompt.startsWith(ATP_RUNTIME_PREFIX);
+  return prompt.startsWith(ATP_RUNTIME_PREFIX) || prompt.startsWith("### Runtime Context (Injected by pi-gna's ATP runner)");
 }
 
 /** Each project's last folder names, as many as keep the labels unique; a CI project reads "CI runners (repo)". */

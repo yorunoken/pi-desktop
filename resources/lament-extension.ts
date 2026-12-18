@@ -18,7 +18,7 @@ export default function (pi: ExtensionAPI) {
     name: "lament",
     label: "Lament",
     description:
-      "File a lament on pi-gna's Lamenting board for this project: a tool or capability you needed was missing, unavailable, hard to find or failing, so you had to work around it or could not do the thing. The user reads the board to fix their tooling. After filing, carry on with the best workaround.",
+      "File a lament on Pi Desktop's Lamenting board for this project: a tool or capability you needed was missing, unavailable, hard to find or failing, so you had to work around it or could not do the thing. The user reads the board to fix their tooling. After filing, carry on with the best workaround.",
     promptGuidelines: [
       "When meaningful friction shows that a tool or capability you need is missing, unavailable, hard to find or failing (repeated manual reconciliation, polling or rediscovery, a brittle multi-step workaround, or something you could not verify), call lament right away, at the point of friction, then carry on with the best workaround you are allowed. Lament friction you observed, not wish lists or ordinary one-off errors, and look for a tool before you call it absent. Hit the same gap again: pass its id as repeats instead of filing it twice. Keep secrets and private content out. Mention a lament to the user only when the gap blocks you or needs them to act.",
     ],
@@ -40,7 +40,7 @@ export default function (pi: ExtensionAPI) {
         signal,
       });
       const data = (await response.json()) as LamentResponse & { error?: string };
-      if (!response.ok) throw new Error(data.error ?? `pi-gna returned ${response.status}`);
+      if (!response.ok) throw new Error(data.error ?? `Pi Desktop returned ${response.status}`);
       return { content: [{ type: "text" as const, text: data.text }], details: { lament: data.lament } };
     },
   });

@@ -37,8 +37,8 @@ const guidelines = [
   "Do not add sleeps or waits: computer_* tools already wait for the app to settle.",
   "Before finishing, verify in the app state or screenshot that the requested result is visible.",
   LINUX
-    ? "Never operate terminal apps, the pi-gna app itself, or Linux security and admin prompts. The user can stop Computer Use at any time with the Stop button on its banner. Keep actions few and purposeful: each one takes over the user's pointer or keyboard."
-    : "Never operate terminal apps, the pi-gna app itself, or macOS security and admin prompts. The user can press Esc to stop Computer Use at any time.",
+    ? "Never operate terminal apps, Pi Desktop itself, or Linux security and admin prompts. The user can stop Computer Use at any time with the Stop button on its banner. Keep actions few and purposeful: each one takes over the user's pointer or keyboard."
+    : "Never operate terminal apps, Pi Desktop itself, or macOS security and admin prompts. The user can press Esc to stop Computer Use at any time.",
   CONFIRMATIONS,
 ];
 

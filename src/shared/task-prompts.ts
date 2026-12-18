@@ -223,7 +223,7 @@ export function reviewPrompt(repo: GithubRepo, item: GithubItem, login?: string)
     `${refLine(itemRef(repo, { ...item, title: item.title.trim() }))}\n${facts.join(", ")}.`,
     ...(login
       ? [
-          `pi-gna reads ${repo.repo} as the gh account ${login}. If gh cannot see the repository as its active account, run gh as ${login} without switching accounts: ${tokenVariable(repo.host)}="$(gh auth token --hostname ${repo.host} --user ${login})" gh …`,
+          `Pi Desktop reads ${repo.repo} as the gh account ${login}. If gh cannot see the repository as its active account, run gh as ${login} without switching accounts: ${tokenVariable(repo.host)}="$(gh auth token --hostname ${repo.host} --user ${login})" gh …`,
         ]
       : []),
     "Leave my checkout as it is, and keep the review in this chat: do not comment, approve or request changes on GitHub unless I ask.",
