@@ -75,15 +75,19 @@ export interface ProjectView {
  */
 export function projectViews(projects: ProjectGroup[], open: OpenChat[], pinned: string[], hidden: string[] = [], pinnedChats: string[] = []): ProjectView[] {
   const groups = new Map<string, { cwd: string; activeAt: number; rows: ProjectRow[] }>();
+  const projectByFile = new Map<string, string>();
   for (const project of projects) {
     const sessions = project.sessions.filter((summary) => !(summary.named && isTriage(summary.title)));
     if (!sessions.length) continue;
-    const rows = sessions.map((summary) => ({ key: summary.path, time: summary.promptedAt, summary }));
+    const rows = sessions.map((summary) => {
+      projectByFile.set(summary.path, project.cwd);
+      return { key: summary.path, time: summary.promptedAt, summary };
+    });
     groups.set(project.cwd, { cwd: project.cwd, activeAt: Math.max(...sessions.map((summary) => summary.promptedAt)), rows });
   }
   for (const session of open) {
     if (!session.listed) continue;
-    const cwd = projectOf(session.cwd);
+    const cwd = (session.sessionPath && projectByFile.get(session.sessionPath)) || projectOf(session.cwd);
     const group = groups.get(cwd) ?? { cwd, activeAt: 0, rows: [] };
     const sent = session.sentAt;
     const row = group.rows.find((r) => r.summary && r.summary.path === session.sessionPath);

@@ -3,7 +3,7 @@ import { responsePreview } from "../shared/push-rules";
 import { cpSync, existsSync, mkdirSync, renameSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { app, BrowserWindow, dialog, type IpcMainEvent, type IpcMainInvokeEvent, ipcMain, Menu, nativeImage, nativeTheme, net, powerSaveBlocker, screen, session, shell, Tray, utilityProcess } from "electron";
 import { bugs } from "../../package.json";
 import type { AtpHead } from "../shared/atp";
@@ -631,7 +631,8 @@ function registerIpc({ env: shellEnv, piDirs }: ShellEnv): void {
       },
       pickFolder: async () => {
         const result = await dialog.showOpenDialog({ properties: ["openDirectory", "createDirectory"] });
-        return result.canceled ? null : (result.filePaths[0] ?? null);
+        const folder = result.filePaths[0];
+        return result.canceled || !folder ? null : resolve(folder);
       },
       pickAttachments: async (kind) => {
         const options: Electron.OpenDialogOptions = attachDialog(kind, process.platform);

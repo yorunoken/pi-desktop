@@ -47,6 +47,14 @@ describe("projectViews", () => {
     expect(views[2]?.rows[1]?.live?.handle).toBe("h1");
   });
 
+  it("merges a live chat with its indexed file when the folder picker included a trailing slash", () => {
+    const chat = projects[0]!.sessions[0]!;
+    const views = projectViews(projects, [{ ...opened("h1", chat), cwd: "/a/" }], []);
+    expect(order(views)).toEqual(["/a", "/b", "/c"]);
+    expect(views[0]!.rows[0]).toMatchObject({ key: chat.path, live: { handle: "h1" } });
+    expect(recentRows(views)).toHaveLength(5);
+  });
+
   it("lists a chat in a card's worktree under its project", () => {
     const resolving: SessionState = { ...createSession("h1", worktreeCwd("/home", "abc123", "/b")), prompted: true, items: [user("fix it", 500)] };
     const views = projectViews(projects, [resolving], []);
