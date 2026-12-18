@@ -1,6 +1,6 @@
 // Output speed next to the context meter: tokens per second of the response streaming now, else of the last one.
 // Hover for a card charting every measured response of the session: time across, tok/s up, the line colored from
-// red (slow) through orange to green (fast). Tokens are four characters each, the same for every model
+// red (slow) through orange to green (fast). Output tokens are four characters each, the same for every model
 // (shared/token-rate.ts).
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { formatDuration, formatTokens } from "../lib/format";
@@ -46,6 +46,7 @@ export function RateCard({ points }: { points: RatePoint[] }) {
   const last = points.at(-1);
   if (!last) return null;
   const about = last.estimated ? "~" : "";
+  const peakPrefill = Math.max(...points.map((point) => point.prefill?.perSecond ?? 0));
   const tokens = points.reduce((sum, point) => sum + point.tokens, 0);
   const seconds = points.reduce((sum, point) => sum + point.seconds, 0);
   return (
@@ -58,6 +59,15 @@ export function RateCard({ points }: { points: RatePoint[] }) {
         </span>
       </div>
       <RateChart points={points} />
+      {last.prefill && (
+        <div className="mt-2 flex items-center gap-2" title={`${formatTokens(last.prefill.tokens)} prompt tokens in ${Math.round(last.prefill.seconds * 1000)} ms to first token`}>
+          <span className="w-12 shrink-0 text-muted">Prefill</span>
+          <div className="h-1.5 flex-1 rounded-full bg-raised">
+            <div className="h-full min-w-1.5 rounded-full bg-ok" style={{ width: `${(last.prefill.perSecond / peakPrefill) * 100}%` }} />
+          </div>
+          <span className="font-mono text-[11.5px] tabular-nums text-fg">{formatRate(last.prefill.perSecond)} tok/s</span>
+        </div>
+      )}
       <div className="mt-2 flex flex-col gap-1 text-muted">
         <Row
           label={last.live ? "Streaming now" : "Last response"}

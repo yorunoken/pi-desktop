@@ -70,8 +70,7 @@ export type Item =
       /** Argument JSON scanned so far per content index while a tool call streams. */
       partialArgs?: Record<number, StreamingArgs>;
       times?: Record<number, BlockTime>;
-      /** When the response started (`message_start`, or the message's own timestamp read from the session file) and
-       * ended (`message_end`, or its entry's timestamp), for the tok/s readout. */
+      /** Request timestamp through message_end (or the saved entry's timestamp). */
       span?: { start: number; end?: number };
       /** The runs of this message's tool calls, by call id: a tool update copies this item alone. */
       runs?: Record<string, ToolRun>;
@@ -560,7 +559,9 @@ function setTool(state: SessionState, id: string, patch: Partial<ToolRun>): Sess
 }
 
 function startAssistant(state: SessionState, message: AssistantMessage, now: number): SessionState {
-  return pushItem(state, { kind: "assistant", message: { ...message, content: [...message.content] }, streaming: true, times: {}, span: { start: now } });
+  // Pi can emit message_start only after the provider returns response headers.
+  const start = message.timestamp > 0 && message.timestamp <= now ? message.timestamp : now;
+  return pushItem(state, { kind: "assistant", message: { ...message, content: [...message.content] }, streaming: true, times: {}, span: { start } });
 }
 
 function streamingIndex(items: Item[]): number {

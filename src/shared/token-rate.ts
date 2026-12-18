@@ -1,9 +1,9 @@
-// The composer's tok/s readout: how fast the model produced a response, its output tokens over the time from
-// `message_start` to `message_end`. Providers report output tokens only when a response ends (Anthropic's
+// The composer's tok/s readout: how fast the model decoded a response, its output tokens over the decode window,
+// the first streamed token to the end. Providers report output tokens only when a response ends (Anthropic's
 // message_delta, OpenAI's response.completed), so pi's message_update usage is not live: while streaming, the count
 // is estimated from everything streamed so far (text, thinking and tool-call arguments).
 //
-// Tokens are counted in one unit for every model, four characters, because tokenizers differ: an OpenAI token carries
+// Output tokens are counted in one unit for every model, four characters, because tokenizers differ: an OpenAI token carries
 // about 1.7 times the characters of a Claude token, so raw tok/s made OpenAI models look slow. A finished response's
 // reported count is converted with its model's characters per token, learned from the chat's own responses (answer
 // characters over answer tokens, reasoning left out because it is hidden or summarized), so hidden reasoning still
@@ -15,8 +15,8 @@ import type { AssistantItem, Item } from "./session-state";
 const CHARS_PER_TOKEN = 4;
 /** Answer tokens of prior at CHARS_PER_TOKEN a model's ratio starts from, so a chat's first responses do not swing it. */
 const PRIOR_TOKENS = 500;
-/** Shorter responses give noisy rates (one that arrives in a single chunk would read as thousands of tok/s). */
-const MIN_SECONDS = 0.5;
+/** Let the live reading settle, but show short replies as soon as they finish. */
+const MIN_LIVE_SECONDS = 0.5;
 
 export interface ResponseRate {
   /** Four-character tokens per second. */
@@ -28,28 +28,35 @@ export interface ResponseRate {
   estimated: boolean;
   /** The response is still streaming. */
   live: boolean;
+  /** Provider-reported uncached prompt tokens over the wait for the first streamed block. */
+  prefill?: { perSecond: number; tokens: number; seconds: number };
 }
 
 /**
- * Output tokens per second of one response over its whole request, time to first token included; tool runs fall
- * between responses. Undefined without timings, when cut off before it ended, or while too short to tell.
+ * Output tokens per second of one response over its decode window (first streamed token to end), prefill excluded;
+ * tool runs fall between responses. Responses read from a session file carry no block times, so they fall back to the
+ * request span. Undefined without timings, when cut off before it ended, or while too short to tell.
  */
 export function responseRate(item: AssistantItem, now: number, ratios: Map<string, number> = tokenizerRatios([item])): ResponseRate | undefined {
   const span = item.span;
   if (!span) return undefined;
   const end = item.streaming ? now : span.end;
   if (end === undefined) return undefined; // cut off: no end time
-  const seconds = (end - span.start) / 1000;
-  if (seconds < MIN_SECONDS) return undefined;
+  const first = decodeStart(item, span.start);
+  const seconds = (end - first) / 1000;
+  if (seconds <= 0 || (item.streaming && seconds < MIN_LIVE_SECONDS)) return undefined;
+  const wait = (first - span.start) / 1000;
+  const input = (item.message.usage?.input ?? 0) + (item.message.usage?.cacheWrite ?? 0);
+  const prefill = wait > 0 && input > 0 ? { perSecond: input / wait, tokens: input, seconds: wait } : undefined;
   const output = item.streaming ? 0 : (item.message.usage?.output ?? 0);
   if (output <= 0) {
     const tokens = Math.round(streamedChars(item) / CHARS_PER_TOKEN);
     if (tokens <= 0) return undefined;
-    return { perSecond: tokens / seconds, tokens, seconds, estimated: true, live: item.streaming };
+    return { perSecond: tokens / seconds, tokens, seconds, estimated: true, live: item.streaming, prefill };
   }
   const charsPerToken = ratios.get(modelKey(item.message)) ?? CHARS_PER_TOKEN;
   const tokens = (output * charsPerToken) / CHARS_PER_TOKEN;
-  return { perSecond: tokens / seconds, tokens, seconds, estimated: false, live: item.streaming };
+  return { perSecond: tokens / seconds, tokens, seconds, estimated: false, live: item.streaming, prefill };
 }
 
 /**
@@ -76,6 +83,18 @@ export function tokenizerRatios(items: Item[]): Map<string, number> {
 }
 
 const modelKey = (message: AssistantMessage) => `${message.provider}/${message.model}`;
+
+/** Decode window start: the earliest block start (first streamed token); the request start when no block times exist. */
+function decodeStart(item: AssistantItem, requestStart: number): number {
+  let first: number | undefined;
+  if (item.times) {
+    for (const key of Object.keys(item.times)) {
+      const start = item.times[Number(key)]?.start;
+      if (start !== undefined && (first === undefined || start < first)) first = start;
+    }
+  }
+  return first ?? requestStart;
+}
 
 /** Finished messages do not change: their sample is counted once (tool arguments can be large). */
 const samples = new WeakMap<AssistantMessage, { chars: number; tokens: number } | null>();

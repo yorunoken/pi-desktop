@@ -42,15 +42,16 @@ describe("token rate", () => {
     expect(responseRate(lastAssistant(play(streamed)), 2000)).toEqual({ perSecond: 100, tokens: 100, seconds: 1, estimated: true, live: true });
   });
 
-  it("counts time to first token and pauses inside the response", () => {
+  it("counts only decode, excluding prefill", () => {
     const late = play([
       [0, { type: "message_start", message: assistant([]) }],
       [3000, { type: "message_update", assistantMessageEvent: { type: "text_start", contentIndex: 0 } }],
       text(4000, 400),
     ]);
-    expect(responseRate(lastAssistant(late), 4000)).toMatchObject({ tokens: 100, seconds: 4, perSecond: 25 });
-    // Nothing streams for 3s more: the rate keeps falling while the response is open.
-    expect(responseRate(lastAssistant(late), 7000)).toMatchObject({ tokens: 100, seconds: 7 });
+    // Prefill (0 to 3s) is not counted: the window is first token (3s) to end (4s).
+    expect(responseRate(lastAssistant(late), 4000)).toMatchObject({ tokens: 100, seconds: 1, perSecond: 100 });
+    // Nothing streams for 3s more: the decode window keeps growing while the response is open.
+    expect(responseRate(lastAssistant(late), 7000)).toMatchObject({ tokens: 100, seconds: 4 });
   });
 
   it("switches to the provider's output count over the whole response once it ends", () => {
@@ -103,6 +104,21 @@ describe("token rate", () => {
     expect(latestRate(next.items, 5000)).toMatchObject({ perSecond: 10, tokens: 10, live: true });
   });
 
+  it("shows both rates when a reply finishes before the live readout starts", () => {
+    const message = { ...assistant([]), timestamp: 1000 };
+    const state = play([
+      [2590, { type: "message_start", message }],
+      [2590, { type: "message_update", assistantMessageEvent: { type: "text_start", contentIndex: 0 } }],
+      text(2750, 96),
+    ]);
+    expect(latestRate(state.items, 2750)).toBeUndefined();
+    const reply = { ...message, content: [{ type: "text" as const, text: "x".repeat(96) }], usage: { ...usage(24), input: 144, cacheRead: 59520 } };
+    const done = play([[2955, { type: "message_end", message: reply }]], state);
+    expect(latestRate(done.items, 3000)).toMatchObject({ seconds: 0.365, perSecond: 24 / 0.365, prefill: { tokens: 144, seconds: 1.59 } });
+    expect(rateHistory(done.items, 3000)).toHaveLength(1);
+    expect(latestRate(play([[2590, { type: "message_end", message: reply }]], state).items, 3000)).toBeUndefined();
+  });
+
   it("charts every measured response oldest first, the streaming one at now", () => {
     const first = play([...streamed, ...ended(2000, 100)]);
     const next = play([
@@ -121,17 +137,17 @@ describe("token rate", () => {
   it("times responses read from a session file from the request to the entry", () => {
     const sent = Date.parse("2026-10-03T10:00:00Z");
     const entry = (id: string, at: number, written: string, output: number): SessionEntry => ({
-      type: "message", id, parentId: null, timestamp: written, message: { ...assistant([{ type: "text", text: "x".repeat(400) }], output), timestamp: at },
+      type: "message", id, parentId: null, timestamp: written, message: { ...assistant([{ type: "text", text: "x".repeat(output * 4) }], output), timestamp: at },
     });
     const state = hydrate(createSession("h", "/repo"), [
       entry("a", sent, "2026-10-03T10:00:04Z", 100),
-      entry("b", sent + 10_000, "2026-10-03T10:00:10.200Z", 100), // under half a second: no rate
+      entry("b", sent + 10_000, "2026-10-03T10:00:10.200Z", 10),
     ]);
-    expect(latestRate(state.items, 0)).toMatchObject({ perSecond: 25, tokens: 100, seconds: 4, estimated: false, live: false });
-    expect(rateHistory(state.items, 0)).toMatchObject([{ at: sent + 4000, perSecond: 25 }]);
+    expect(latestRate(state.items, 0)).toMatchObject({ perSecond: 50, tokens: 10, seconds: 0.2, estimated: false, live: false });
+    expect(rateHistory(state.items, 0)).toMatchObject([{ at: sent + 4000, seconds: 4 }, { at: sent + 10_200, seconds: 0.2 }]);
     // Then a live response joins the chart after them.
     const live = play([...streamed.map(([at, event]): [number, SessionEvent] => [sent + 20_000 + at, event]), ...ended(sent + 22_000, 100)], state);
-    expect(rateHistory(live.items, 0).map((point) => point.perSecond)).toEqual([25, 100]);
+    expect(rateHistory(live.items, 0).map((point) => point.perSecond)).toEqual([25, 50, 100]);
   });
 
   it("counts every model in four-character tokens, by its characters per token in the chat", () => {
@@ -158,6 +174,21 @@ describe("token rate", () => {
     const item = { kind: "assistant" as const, key: "k", streaming: false, message: assistant([{ type: "thinking", thinking: "t".repeat(4000) }, { type: "text", text: "x".repeat(400) }], 1100) };
     expect(tokenizerRatios([item]).size).toBe(0);
     expect(responseRate({ ...item, span: { start: 0, end: 1000 } }, 1000)).toMatchObject({ tokens: 1100 });
+  });
+
+  it("times prefill from the request even when message_start arrives with the first block", () => {
+    const message = { ...assistant([], 100), timestamp: 1000 };
+    const state = play([
+      [3000, { type: "message_start", message }],
+      [3000, { type: "message_update", assistantMessageEvent: { type: "thinking_start", contentIndex: 0 } }],
+      [3500, { type: "message_update", assistantMessageEvent: { type: "text_start", contentIndex: 1 } }],
+      [6000, { type: "message_end", message: { ...message, content: [{ type: "text", text: "ok" }], usage: { ...usage(100), input: 6000, cacheRead: 90000 } } }],
+    ]);
+    const item = lastAssistant(state);
+    const rate = responseRate(item, 6000)!;
+    expect(rate.seconds).toBe(3);
+    expect(rate.prefill).toEqual({ tokens: 6000, seconds: 2, perSecond: 3000 });
+    expect(responseRate({ ...item, times: undefined }, 6000)?.prefill).toBeUndefined();
   });
 
   it("has no rate for a response cut off mid-stream", () => {
