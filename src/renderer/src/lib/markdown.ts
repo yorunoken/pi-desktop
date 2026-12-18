@@ -67,6 +67,12 @@ function isClosedFence(raw: string): boolean {
 
 const marked = new Marked({
   gfm: true,
+  tokenizer: {
+    del(src) {
+      // Single tildes often mark approximations like ~$46/TB.
+      return src.startsWith("~~") ? false : undefined;
+    },
+  },
   renderer: {
     code({ text, lang, raw }) {
       const label = escapeHtml((lang ?? "").split(/\s/)[0] || "text");

@@ -134,6 +134,14 @@ describe("formatStamp", () => {
 });
 
 describe("markdownToHtml", () => {
+  it("keeps approximate prices literal and strikes double-tilde text during and after streaming", () => {
+    const text = "~$46-48/TB is *worse* than 20TB drives (~$38/TB). ~~Old price~~";
+    const expected = "<p>~$46-48/TB is <em>worse</em> than 20TB drives (~$38/TB). <del>Old price</del></p>\n";
+    expect(markdownToHtml(text)).toBe(expected);
+    const stream = lexMarkdown(text, lexMarkdown("~$46-48/TB"));
+    expect(stream.blocks.map((block) => markdownBlockToHtml(block)).join("")).toBe(expected);
+  });
+
   it("renders task lists as styled boxes, not inputs the sanitizer would strip", () => {
     const html = markdownToHtml("- [x] shipped\n- [ ] next\n\n```ts\nconst a = 1;\n```");
     expect(html).toContain('<span class="task-box done" aria-hidden="true"></span>shipped');
