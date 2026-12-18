@@ -27,7 +27,7 @@ import { outlineItems, railItems } from "../lib/rail";
 import { distanceToEnd, END_SLACK, followsAfterScroll, settleView, type ViewFollow } from "../lib/turn-scroll";
 import type { SessionState } from "../../../shared/session-state";
 import type { TurnOutline } from "../../../shared/turn-outline";
-import { type Block, createRunDeriver, layoutRun, needsTimeDivider, type Run } from "../lib/view";
+import { type Block, createRunDeriver, isBackgroundUpdate, layoutRun, needsTimeDivider, type Run } from "../lib/view";
 import { loopWallpaper, wallpaperStyle } from "../lib/wallpapers";
 import { imageWallpaperStyle } from "../lib/theme";
 import { useChatActions, useChatUi } from "../lib/chat-ui";
@@ -288,9 +288,11 @@ function useTurnScroll(
     }
     if (last && last.key !== seen.current) {
       seen.current = last.key;
-      view.current.pinned = true;
-      element.scrollTop = element.scrollHeight;
-      showBelow(element);
+      if (!isBackgroundUpdate(last.blocks[0]) || view.current.pinned) {
+        view.current.pinned = true;
+        element.scrollTop = element.scrollHeight;
+        showBelow(element);
+      }
     }
     // A streaming render reads no layout here (that would force one per frame): the observer follows its output.
     // The render that ends the run settles at once, as the observer no longer follows (its footer appears).

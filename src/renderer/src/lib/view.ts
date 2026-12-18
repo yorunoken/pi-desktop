@@ -1,4 +1,4 @@
-// Transcript view model: items -> runs (one per user message) -> blocks. Consecutive thinking
+// Transcript view model: items -> runs (prompts and background follow-ups) -> blocks. Consecutive thinking
 // and tool calls merge into one activity group so a long agent loop reads as a single line.
 import type { BashExecutionMessage, CustomMessage, StopReason, ToolCall, UserMessage } from "../../../shared/protocol";
 import type { CompactionItem, Item, SessionState, ToolRun } from "../../../shared/session-state";
@@ -61,12 +61,24 @@ export function deriveRuns(state: Pick<SessionState, "items" | "running">): Run[
   return createRunDeriver()(state);
 }
 
+export function isBackgroundUpdate(item: Item | Block | undefined): boolean {
+  return item?.kind === "custom" && item.message.customType === "background-completion-batch";
+}
+
 function sliceRuns(items: Item[]): Item[][] {
   const slices: Item[][] = [];
   for (const item of items) {
-    // Steers continue the turn they were delivered into; only real prompts start a new run.
-    if ((item.kind === "user" && !item.steer) || slices.length === 0) slices.push([item]);
-    else slices[slices.length - 1]?.push(item);
+    const current = slices.at(-1);
+    // A completion can steer an ongoing tool loop or prompt a separate reply after the answer.
+    if (isBackgroundUpdate(item)) {
+      const last = current?.findLast((entry) => entry.kind === "assistant");
+      if (last && !last.streaming && last.message.stopReason === "stop" && last.message.content.some((part) => part.type === "text" && part.text.trim())) {
+        slices.push([item]);
+        continue;
+      }
+    }
+    if (!current || (item.kind === "user" && !item.steer)) slices.push([item]);
+    else current.push(item);
   }
   return slices;
 }
@@ -228,7 +240,7 @@ export interface RunLayout {
  * so a short "Let me check…" before the next tool call does not collapse the accordion.
  */
 export function layoutRun(run: Run): RunLayout {
-  let last = -1;
+  let last = isBackgroundUpdate(run.blocks[0]) ? 0 : -1;
   run.blocks.forEach((block, index) => {
     if (block.kind === "activity") last = index;
   });

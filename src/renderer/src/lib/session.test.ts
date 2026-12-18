@@ -423,6 +423,23 @@ describe("layoutRun (Working/Worked accordion)", () => {
     { type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: text } },
   ];
 
+  it("keeps a finished answer visible when a background completion prompts another reply", () => {
+    const completion: SessionEvent = { type: "message_end", message: { role: "custom", customType: "background-completion-batch", content: "Task cancelled", display: true, timestamp: 9100 } };
+    const answered = play([...toolTurn, { type: "message_end", message: assistant([{ type: "text", text: "Setup complete." }]) }]);
+    const followUp = play([completion, ...streamAnswer("Already handled.")], answered);
+    const [original, update] = deriveRuns(followUp);
+    expect(original?.live).toBe(false);
+    expect(layoutRun(original!).final).toMatchObject([{ text: "Setup complete." }]);
+    expect(layoutRun(update!).work).toMatchObject([{ kind: "custom" }]);
+    expect(layoutRun(update!).final).toMatchObject([{ text: "Already handled." }]);
+    const done = play([
+      { type: "message_end", message: assistant([{ type: "thinking", thinking: "Check status" }, { type: "text", text: "Already handled." }]) },
+      { type: "agent_settled" },
+    ], followUp);
+    expect(deriveRuns(done).map((part) => layoutRun(part).final)).toMatchObject([[{ text: "Setup complete." }], [{ text: "Already handled." }]]);
+    expect(deriveRuns(play([...toolTurn, completion]))).toHaveLength(1);
+  });
+
   it("keeps the accordion open while tools run, with commentary inside the work", () => {
     const layout = layoutRun(run(toolTurn));
     expect(layout.settled).toBe(false);

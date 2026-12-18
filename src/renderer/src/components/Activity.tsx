@@ -24,7 +24,7 @@ import type { ThumbBox } from "../lib/thumbnail";
 import type { ImageContent, ToolCall } from "../../../shared/protocol";
 import { type ToolRun, userText } from "../../../shared/session-state";
 import { type ToolCategory, liveComputerApp, presentCall, summarizeTools, toolTimeoutMs } from "../lib/tools";
-import type { Block, Run, RunLayout, Step } from "../lib/view";
+import { isBackgroundUpdate, type Block, type Run, type RunLayout, type Step } from "../lib/view";
 import { useChatActions, useChatUi } from "../lib/chat-ui";
 import { Markdown } from "./Markdown";
 import { PiSpinner } from "./PiLogo";
@@ -113,7 +113,9 @@ export const WorkAccordion = memo(function WorkAccordion({
         className={`group flex items-center text-left text-[13.5px] ${compact ? "gap-1" : "w-full gap-2 border-b border-line pb-2"}`}
       >
         {working && <PiSpinner size={14} />}
-        {working ? (
+        {isBackgroundUpdate(run.blocks[0]) ? (
+          <span className="text-muted group-hover:text-fg">Background update</span>
+        ) : working ? (
           <WorkingFor since={started} />
         ) : (
           <span className="text-muted group-hover:text-fg">
