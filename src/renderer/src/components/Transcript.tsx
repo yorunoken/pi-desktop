@@ -3,7 +3,10 @@ import {
   AlertTriangle,
   ArrowDown,
   Check,
+  ChevronLeft,
   ChevronRight,
+  Pencil,
+  RotateCcw,
   CircleSlash,
   Copy,
   FileText,
@@ -25,6 +28,7 @@ import { formatStamp, formatTokens, tildify } from "../lib/format";
 import { previewClick } from "../lib/preview";
 import { outlineItems, railItems } from "../lib/rail";
 import { distanceToEnd, END_SLACK, followsAfterScroll, settleView, type ViewFollow } from "../lib/turn-scroll";
+import type { MessageVersion } from "../../../shared/message-versions";
 import type { SessionState } from "../../../shared/session-state";
 import type { TurnOutline } from "../../../shared/turn-outline";
 import { type Block, createRunDeriver, isBackgroundUpdate, layoutRun, needsTimeDivider, type Run } from "../lib/view";
@@ -55,7 +59,27 @@ export interface EarlierTurns {
   preview?: (index: number) => Promise<string>;
 }
 
-export function Transcript({ session, earlier, projectPicker }: { session: SessionState; earlier?: EarlierTurns; /** Makes the empty state's path a project picker. */ projectPicker?: ProjectPickerProps }) {
+type ChangeVersion = (handle: string, id: string, prompt?: { message: string; images?: ImageContent[] }) => Promise<boolean>;
+
+export function Transcript({ session, earlier, projectPicker, changeVersion }: { session: SessionState; changeVersion?: ChangeVersion; earlier?: EarlierTurns; /** Makes the empty state's path a project picker. */ projectPicker?: ProjectPickerProps }) {
+  const rawVersions = session.statuses?.["pi-desktop-versions"];
+  const versions = useMemo<Record<number, MessageVersion>>(() => {
+    try {
+      return rawVersions ? JSON.parse(rawVersions) : {};
+    } catch {
+      return {};
+    }
+  }, [rawVersions]);
+  const [switching, setSwitching] = useState(false);
+  const revise = useCallback(async (id: string, prompt?: Parameters<ChangeVersion>[2]) => {
+    if (!changeVersion) return false;
+    setSwitching(true);
+    try {
+      return await changeVersion(session.handle, id, prompt);
+    } finally {
+      setSwitching(false);
+    }
+  }, [session.handle, changeVersion]);
   const derive = useMemo(() => createRunDeriver(), []);
   const runs = useMemo(() => derive({ items: session.items, running: session.running }), [derive, session.items, session.running]);
   const rail = useMemo(() => (earlier?.outline?.length ? [...outlineItems(earlier.outline, earlier.preview), ...railItems(runs)] : railItems(runs)), [runs, earlier?.outline, earlier?.preview]);
@@ -156,7 +180,10 @@ export function Transcript({ session, earlier, projectPicker }: { session: Sessi
           )}
           {visible.map((run, index) => (
             <RunView
-              key={run.key}
+              key={run.user ? run.key + ":" + run.user.message.timestamp : run.key}
+              version={changeVersion && run.user ? versions[run.user.message.timestamp] : undefined}
+              revise={revise}
+              disabled={switching || session.phase !== "ready" || session.running || !!session.compacting || !!session.dialogs?.length}
               run={run}
               divider={needsTimeDivider(runs[hidden + index - 1], run)}
               cwd={session.cwd}
@@ -345,8 +372,17 @@ function liveStatus(session: SessionState): string | undefined {
   return undefined;
 }
 
+type RevisionProps = {
+  version?: MessageVersion;
+  revise: (id: string, prompt?: Parameters<ChangeVersion>[2]) => Promise<boolean>;
+  disabled: boolean;
+};
+
 const RunView = memo(function RunView({
   run,
+  version,
+  revise,
+  disabled,
   cwd,
   home,
   status,
@@ -357,17 +393,17 @@ const RunView = memo(function RunView({
   home: string;
   status?: string;
   divider: boolean;
-}) {
+} & RevisionProps) {
   const layout = useMemo(() => layoutRun(run), [run]);
   const renderBlock = (block: Block) => <BlockView block={block} cwd={cwd} home={home} />;
   return (
     <section data-run={run.key} className="flex flex-col gap-4">
-      {run.user && <UserMessageView message={run.user.message} divider={divider} />}
+      {run.user && <UserMessageView message={run.user.message} divider={divider} version={version} revise={revise} disabled={disabled} />}
       {(layout.work.length > 0 || run.live) && (
         <WorkAccordion run={run} layout={layout} cwd={cwd} home={home} status={status} renderBlock={renderBlock} />
       )}
       {layout.final.length > 0 && (
-        <div className="group/answer flex flex-col gap-4">
+        <div className="transcript-message flex flex-col gap-4">
           {layout.final.map((block) => (
             <BlockView key={block.key} block={block} cwd={cwd} home={home} />
           ))}
@@ -396,7 +432,7 @@ function userParts(message: UserMessage): { text: string; images: ImageContent[]
  * Your messages: a right-aligned bubble (no avatar), Codex-style. The time shows on hover; a centered
  * divider marks the first message and messages after a long break.
  */
-function UserMessageView({ message, divider }: { message: UserMessage; divider: boolean }) {
+function UserMessageView({ message, divider, version, revise, disabled }: { message: UserMessage; divider: boolean } & RevisionProps) {
   const { openLightbox, homeDir, links } = useChatActions();
   const parts = userParts(message);
   const [withoutFiles, allMentions] = splitFileMentions(parts.text);
@@ -408,10 +444,22 @@ function UserMessageView({ message, divider }: { message: UserMessage; divider: 
   const mentions = images.length ? allMentions.filter((mention) => !mention.image) : allMentions;
   const [expanded, setOpen] = useState(false);
   const [tapped, setTapped] = useState(false);
+  const [draft, setDraft] = useState<string>();
+  const offset = card ? parts.text.indexOf("</kanban-card>") + "</kanban-card>".length : 0;
+  const start = text ? parts.text.indexOf(text, offset) : offset;
+  const editText = start < 0 ? parts.text : text;
+  const submit = async () => {
+    if (!version || disabled || !draft?.trim()) return;
+    const message = start < 0 ? draft : text
+      ? parts.text.slice(0, start) + draft + parts.text.slice(start + text.length)
+      : [parts.text.slice(0, start), draft, parts.text.slice(start)].filter(Boolean).join("\n\n");
+    if (await revise(version.id, { message, images })) setDraft(undefined);
+  };
   const long = text.split("\n").length > 14 || text.length > 1400;
-  const stamp = <HoverStamp at={message.timestamp} group="user" />;
+  const stamp = <HoverStamp at={message.timestamp} user />;
+  const editable = !sender && version;
   return (
-    <div className="group/user flex flex-col items-end gap-2">
+    <div className="transcript-message flex flex-col items-end gap-2">
       {divider && (
         <div title={new Date(message.timestamp).toLocaleString()} className="self-center pb-2 text-[12px] text-faint">
           {formatStamp(message.timestamp)}
@@ -438,7 +486,29 @@ function UserMessageView({ message, divider }: { message: UserMessage; divider: 
           ))}
         </div>
       )}
-      {text && (
+      {draft !== undefined ? (
+        <div className="w-full rounded-[22px] border border-line-strong bg-raised p-3">
+          <textarea
+            autoFocus
+            aria-label="Edit message"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Escape") setDraft(undefined);
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void submit();
+              }
+            }}
+            className="block max-h-[45vh] min-h-20 w-full resize-none bg-transparent px-2 py-1 text-[14.5px] leading-relaxed text-fg outline-none [field-sizing:content]"
+          />
+          <div className="mt-2 flex justify-end gap-2 text-[13px]">
+            <button type="button" onClick={() => setDraft(undefined)} className="rounded-full border border-line-strong px-4 py-1.5 hover:bg-panel">Cancel</button>
+            <button type="button" disabled={disabled || !draft.trim()} onClick={() => void submit()} className="rounded-full bg-fg px-4 py-1.5 font-medium text-canvas disabled:opacity-40">Send</button>
+          </div>
+        </div>
+      ) : text && (
         <div className="flex w-full items-center justify-end gap-3">
           {stamp}
           <div data-user-bubble onClick={() => setTapped((on) => !on)} className="max-w-[78%] touch:max-w-[88%] rounded-[22px] bg-raised px-5 touch:px-4 py-3 text-[14.5px] leading-relaxed text-fg">
@@ -451,10 +521,27 @@ function UserMessageView({ message, divider }: { message: UserMessage; divider: 
           </div>
         </div>
       )}
+      {draft === undefined && (text || editable) && (
+        <div className="-my-1 flex items-center gap-1 text-[12px] text-muted">
+          {text && <CopyText text={text} label="Copy message" />}
+          {editable && (
+            <div className="message-action flex transition-opacity">
+              <button type="button" title="Edit message" disabled={disabled} onClick={() => setDraft(editText)} className="rounded-md p-1.5 hover:bg-raised hover:text-fg disabled:opacity-40"><Pencil size={14} /></button>
+              <button type="button" title="Retry message" disabled={disabled} onClick={() => void revise(version.id, { message: parts.text, images })} className="rounded-md p-1.5 hover:bg-raised hover:text-fg disabled:opacity-40"><RotateCcw size={14} /></button>
+            </div>
+          )}
+          {editable && version.count > 1 && (
+            <>
+              <button type="button" title="Previous version" disabled={disabled || !version.previous} onClick={() => version.previous && void revise(version.previous)} className="rounded-md p-1 hover:bg-raised hover:text-fg disabled:opacity-40"><ChevronLeft size={14} /></button>
+              <span className="tabular-nums">{version.index + 1}/{version.count}</span>
+              <button type="button" title="Next version" disabled={disabled || !version.next} onClick={() => version.next && void revise(version.next)} className="rounded-md p-1 hover:bg-raised hover:text-fg disabled:opacity-40"><ChevronRight size={14} /></button>
+            </>
+          )}
+        </div>
+      )}
       {tapped && (
         <div className="hidden items-center gap-3 text-[12px] text-faint touch:flex" data-testid="user-stamp">
           <span>{new Date(message.timestamp).toLocaleString()}</span>
-          <CopyText text={text} label="Copy message" />
         </div>
       )}
       {mentions.length > 0 && (
@@ -520,52 +607,43 @@ function SentCard({ mention }: { mention: CardMention }) {
 /** Copy and time under a finished answer. */
 function AnswerFooter({ blocks }: { blocks: Block[] }) {
   const texts = blocks.filter((block): block is Extract<Block, { kind: "text" }> => block.kind === "text");
-  const [copied, setCopied] = useState(false);
   const last = texts.at(-1);
   if (!last) return null;
-  const copy = () => {
-    void navigator.clipboard.writeText(texts.map((block) => block.text).join("\n\n"));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1200);
-  };
   return (
     <div className="-mt-1 flex items-center gap-3 text-[12px] text-faint">
-      <button type="button" onClick={copy} title="Copy answer" className="rounded-md p-1 hover:bg-raised hover:text-fg">
-        {copied ? <Check size={14} /> : <Copy size={14} />}
-      </button>
-      <HoverStamp at={last.at} group="answer" />
+      <CopyText text={texts.map((block) => block.text).join("\n\n")} label="Copy answer" />
+      <HoverStamp at={last.at} />
     </div>
   );
 }
 
-/** A small copy button that says so for a moment. */
 function CopyText({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<"Copied" | "Copy failed">();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("Copied");
+    } catch {
+      setStatus("Copy failed");
+    }
+    setTimeout(() => setStatus(undefined), 1200);
+  };
   return (
     <button
       type="button"
-      title={label}
-      onClick={(event) => {
-        event.stopPropagation();
-        void navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1200);
-      }}
-      className="flex items-center gap-1 rounded-md p-1 hover:text-fg"
+      title={status ?? label}
+      aria-label={label}
+      onClick={copy}
+      className="message-action rounded-md p-1.5 transition-opacity hover:bg-raised hover:text-fg"
     >
-      {copied ? <Check size={14} /> : <Copy size={14} />}
-      {copied ? "Copied" : "Copy"}
+      {status === "Copied" ? <Check size={14} /> : status ? <AlertTriangle size={14} /> : <Copy size={14} />}
     </button>
   );
 }
 
-/** Time stamps are noise most of the time: shown while hovering their message, full date in the tooltip. */
-function HoverStamp({ at, group }: { at: number; group: "user" | "answer" }) {
-  // No hover on a touch screen: a message's stamp would only take room from its bubble.
-  // Tapping a message shows its time (the user bubble's own line); an answer's time is always there.
-  const reveal = group === "user" ? "group-hover/user:opacity-100 touch:hidden" : "group-hover/answer:opacity-100 touch:opacity-100";
+function HoverStamp({ at, user }: { at: number; user?: boolean }) {
   return (
-    <span title={new Date(at).toLocaleString()} className={`shrink-0 text-[12px] text-faint opacity-0 transition-opacity ${reveal}`}>
+    <span title={new Date(at).toLocaleString()} className={`message-action shrink-0 text-[12px] text-faint transition-opacity ${user ? "touch:hidden" : ""}`}>
       {formatStamp(at)}
     </span>
   );

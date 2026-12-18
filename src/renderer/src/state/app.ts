@@ -580,6 +580,7 @@ export function handleBatch(batch: HostEventBatch): void {
 
   for (const event of events) {
     if (event.kind === "ready") void onReady(handle, event.state);
+    else if (event.kind === "branch") scheduleStats(handle);
     else if (event.kind === "closed") {
       // Another client closed the chat: leave it (the desktop's own close already removed it).
       if (event.by !== "desktop") removeSession(handle);
@@ -627,7 +628,7 @@ async function onReady(handle: string, state: RpcSessionState): Promise<void> {
   ]);
   store.set((s) => ({
     ...s,
-    commands: commands.data ? { ...s.commands, [handle]: commands.data.commands } : s.commands,
+    commands: commands.data?.commands ? { ...s.commands, [handle]: commands.data.commands.filter((c) => !c.sourceInfo?.path?.endsWith("versions-extension.ts")) } : s.commands,
     levels: levels.data ? { ...s.levels, [handle]: levels.data.levels } : s.levels,
     models: models?.data?.models ?? s.models,
   }));
@@ -672,6 +673,17 @@ async function refreshStats(handle: string): Promise<void> {
 // ── User actions ─────────────────────────────────────────────────────────────
 
 export type SendMode = "send" | "followUp";
+
+export async function changeVersion(handle: string, id: string, prompt?: { message: string; images?: ImageContent[] }): Promise<boolean> {
+  try {
+    const response = await command(handle, { type: "message_version", id, prompt }, true);
+    if (!response.success) toast(response.error ?? "Could not switch versions.", "error");
+    return response.success;
+  } catch (error) {
+    toast((error as Error).message, "error");
+    return false;
+  }
+}
 
 export async function send(handle: string, text: string, mode: SendMode): Promise<boolean> {
   const session = store.get().sessions[handle];

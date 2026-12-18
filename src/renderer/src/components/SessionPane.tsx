@@ -3,7 +3,7 @@ import { ListChevronsDownUp, ListChevronsUpDown, PanelRight, Paperclip, SquareKa
 import { useRef, useState } from "react";
 import { cardsOfChat } from "../../../shared/board";
 import { isDraft, type SessionState } from "../../../shared/session-state";
-import { addChatToBoard, attachFiles, closeSession, earlierTurns, newSession, sessionTitle, showBoard, toggleBrowser, toggleExpandAll, useApp, useFeature } from "../state/app";
+import { addChatToBoard, attachFiles, changeVersion, closeSession, earlierTurns, newSession, sessionTitle, showBoard, toggleBrowser, toggleExpandAll, useApp, useFeature } from "../state/app";
 import { ColumnIcon } from "./ColumnIcon";
 import { Composer } from "./Composer";
 import { ChatSubagents } from "./Subagents";
@@ -91,7 +91,7 @@ function ChatPane({ session }: { session: SessionState }) {
       </header>
       {session.phase === "exited" && <ExitBanner session={session} />}
       <ChatSubagents session={session}>
-        <Transcript session={session} earlier={earlierTurns(session)} projectPicker={{ projects, chatDir: window.studio.chatDir, onPick: (cwd) => moveDraft(session, cwd), onBrowse: () => void window.studio.pickFolder().then((cwd) => cwd && moveDraft(session, cwd)) }} />
+        <Transcript session={session} changeVersion={changeVersion} earlier={earlierTurns(session)} projectPicker={{ projects, chatDir: window.studio.chatDir, onPick: (cwd) => moveDraft(session, cwd), onBrowse: () => void window.studio.pickFolder().then((cwd) => cwd && moveDraft(session, cwd)) }} />
       </ChatSubagents>
       <Composer handle={session.handle} />
     </div>

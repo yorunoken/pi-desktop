@@ -225,6 +225,8 @@ function applyChange(state: SessionState, change: MessageChange): void {
 
 export function reduceHostEvent(state: SessionState, event: HostEvent, now: number): SessionState {
   switch (event.kind) {
+    case "branch":
+      return { ...(event.snapshot.state as unknown as SessionState), earlier: event.snapshot.outline, earlierOffset: event.snapshot.turns.offset };
     case "ready": {
       const next: SessionState = {
         ...state,

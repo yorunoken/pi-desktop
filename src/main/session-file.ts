@@ -28,9 +28,9 @@ const HIDDEN_TYPES = new Set(["custom", "usage", "context_edit", "label"]);
  * The active branch, root -> leaf. pi treats the last appended entry as the leaf when it loads a
  * session, so we do the same. System messages (full prompt + tool schemas) are dropped.
  */
-export function activeBranch(records: FileRecord[]): SessionEntry[] {
+export function activeBranch(records: FileRecord[], leafId?: string): SessionEntry[] {
   const entries = records.filter((record): record is SessionEntry => record.type !== "session" && "id" in record);
-  const leaf = entries.at(-1);
+  const leaf = leafId ? entries.find((entry) => entry.id === leafId) : entries.at(-1);
   if (!leaf) return [];
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const branch: SessionEntry[] = [];
@@ -49,8 +49,8 @@ function isHidden(entry: SessionEntry): boolean {
   return entry.type === "message" && entry.message.role === "system";
 }
 
-export async function readActiveBranch(path: string): Promise<SessionEntry[]> {
-  return activeBranch(parseRecords(await readFile(path, "utf8")));
+export async function readActiveBranch(path: string, leafId?: string): Promise<SessionEntry[]> {
+  return activeBranch(parseRecords(await readFile(path, "utf8")), leafId);
 }
 
 /** A chat name as pi keeps it (SessionManager.appendSessionInfo): one line, trimmed. */

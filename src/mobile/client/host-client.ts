@@ -561,7 +561,9 @@ export class HostClient {
       const entry = s.chats[handle];
       if (!entry?.session || envelope.seq <= entry.seq) return s;
       for (const listener of this.chatListeners) listener(handle, envelope.event as HostEvent, entry.session);
-      const session = reduceHostEvent(entry.session, envelope.event as HostEvent, Date.now());
+      const event = envelope.event as HostEvent;
+      if (event.kind === "branch") return { ...s, chats: { ...s.chats, [handle]: { session: event.snapshot.state as unknown as SessionState, turns: event.snapshot.turns, seq: envelope.seq } } };
+      const session = reduceHostEvent(entry.session, event, Date.now());
       return { ...s, chats: { ...s.chats, [handle]: { ...entry, session, seq: envelope.seq } } };
     });
   }

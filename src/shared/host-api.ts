@@ -124,6 +124,7 @@ export interface AttentionSummary {
 
 /** What the host pushes on `chat:<handle>`. The first three are today's `HostEvent` (src/shared/ipc.ts). */
 export type HostEvent =
+  | { kind: "branch"; snapshot: ChatSnapshot }
   | { kind: "rpc"; record: SessionEvent | ExtensionUiRequest }
   | { kind: "ready"; sandbox?: import("./settings").SandboxMode; state: RpcSessionState }
   | { kind: "exit"; code: number | null; signal: string | null; error?: string; stderrTail: string }

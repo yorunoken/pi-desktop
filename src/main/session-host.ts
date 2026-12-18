@@ -6,11 +6,11 @@ import { basename, dirname, isAbsolute, join } from "node:path";
 import { type AtpSession, isPlanPath } from "../shared/atp";
 import { isChatDir } from "../shared/paths";
 import { projectOf } from "../shared/board";
-import { jsonBytes } from "../shared/chat-page";
+import { PAGE_BYTES, PAGE_TURNS, jsonBytes } from "../shared/chat-page";
 import { type Actor, actorOf, type AttentionSummary, type ChatSnapshot, type ClientPresence, type DialogOutcome, type GlobalEvent, type HostCtx, HostError, type HostEvent, isAllowedRpc, type QueueEdit } from "../shared/host-api";
 import type { OpenSessionRequest, OpenSessionResult } from "../shared/ipc";
 import { answersFrom, type AskQuestion, type AskResult, defaultAnswers } from "../shared/ask";
-import { DIALOG_METHODS, type ExtensionUiResponse, type RpcCommand, type RpcOutput, RpcResponse, RpcSessionState, type SessionEntry } from "../shared/protocol";
+import { DIALOG_METHODS, type ExtensionUiResponse, type RpcCommand, type RpcOutput, RpcResponse, RpcSessionState, type SessionEntry, type SlashCommand } from "../shared/protocol";
 import { type Feature, SANDBOX_MODES, type SandboxMode, yoloOption } from "../shared/settings";
 import { attention, createSession, hydrate, isDisposable, isDraft, isListed, type Item, leanRecord, reduceHostEvent, runOutcome, type RunOutcome, type SessionState } from "../shared/session-state";
 import { applyQueueOp, type Queues } from "../shared/queue";
@@ -33,7 +33,7 @@ const APPROVAL_TIMEOUT_MS = 10 * 60_000;
 /** Dialogs answered lately are remembered per chat, so a late second answer reads "already answered", not "unknown". */
 const RESOLVED_KEPT = 200;
 /** Commands that read or change pi's queues or run state: serialized with `interrupt` and `editQueue`. */
-const ORDERED = new Set<RpcCommand["type"]>(["set_sandbox", "prompt", "steer", "follow_up", "clear_queue", "abort"]);
+const ORDERED = new Set<RpcCommand["type"]>(["set_sandbox", "message_version", "prompt", "steer", "follow_up", "clear_queue", "abort"]);
 const SHELL_RETRY_WINDOW = 10;
 /** The desktop window: trusted, the default caller. */
 const DESKTOP: HostCtx = { caller: "desktop", clientId: "desktop", bootId: "" };
@@ -270,7 +270,7 @@ export class SessionHost {
         "--no-approve", "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates",
         "--tools", "project_read,project_edit,project_write,project_bash,ask_user",
         "-e", onDisk("resources", "sandbox-extension.ts"), "-e", this.extensions.ask,
-        "-e", this.extensions.title, "-e", this.extensions.fast,
+        "-e", this.extensions.title, "-e", this.extensions.fast, "-e", onDisk("resources", "versions-extension.ts"),
         "--append-system-prompt", this.prompt,
       ];
       if (atp) args.push("--session-dir", this.atpSessions);
@@ -290,7 +290,7 @@ export class SessionHost {
     if (trust !== undefined) args.push(trust ? "--approve" : "--no-approve");
     // ATP's chats run unattended: nobody would see their questions.
     if (atp) args.push(...this.atpArgs(atp));
-    else args.push("-e", this.extensions.ask);
+    else args.push("-e", this.extensions.ask, "-e", onDisk("resources", "versions-extension.ts"));
     const token = this.bridge.register(handle);
     // A CDP endpoint over the chat's pane tabs, for browser-use and other CDP clients the agent runs (cdp-endpoint.ts).
     const cdp = `${this.bridge.url.replace(/^http:/, "ws:")}/cdp/${token}`;
@@ -536,6 +536,7 @@ export class SessionHost {
     if (!chat) return Promise.resolve({ type: "response", command: command.type, success: false, error: "session is not running" });
     if (command.type === "set_sandbox") return this.switchSandbox(handle, chat, command.mode);
     if (command.type === "bash" && chat.guarded) return Promise.resolve({ type: "response", command: "bash", success: false, error: "Direct host commands are disabled in sandboxed chats." });
+    if (command.type === "message_version") return this.changeVersion(handle, chat, command);
     // A chat you prompted from pi-gna stays alive when everyone navigates away, until it is idle a while (`stopIdle`).
     if (command.type === "prompt" || command.type === "steer" || command.type === "follow_up") chat.state = { ...chat.state, prompted: true };
     const sent = chat.pi.send(command);
@@ -578,6 +579,47 @@ export class SessionHost {
     }
     this.push(handle, [{ kind: "ready", state: response.data, sandbox: mode }]);
     return reply();
+  }
+
+  private async changeVersion(handle: string, chat: Live, cmd: Extract<RpcCommand, { type: "message_version" }>): Promise<RpcResponse> {
+    const fail = (error: string): RpcResponse => ({ type: "response", command: cmd.type, success: false, error });
+    const { state, pi } = chat;
+    if (state.phase !== "ready" || state.running || state.compacting || state.dialogs.length || !state.sessionPath) return fail("Wait for this chat to finish first.");
+    const commands = await pi.send<{ commands: SlashCommand[] }>({ type: "get_commands" });
+    const name = commands.data?.commands.find((c) => c.source === "extension" && /[\\/]versions-extension\.ts$/.test(c.sourceInfo?.path ?? ""))?.name;
+    if (!name) return fail("Reopen this chat to load message versions.");
+    const navigate = async (id: string) => {
+      const request = randomUUID();
+      const result = await pi.send({ type: "prompt", message: `/${name} ${id} ${request}` });
+      const ack = chat.state.statuses["pi-desktop-navigation"]?.split(":");
+      return result.success && ack?.[0] === request ? ack[1] : undefined;
+    };
+    const entries = await readActiveBranch(state.sessionPath, cmd.prompt ? undefined : cmd.id);
+    const index = entries.findIndex((entry) => entry.id === cmd.id && entry.type === "message" && entry.message.role === "user");
+    if (!entries.length || (cmd.prompt && index < 0)) return fail("The message changed. Reopen this chat and try again.");
+    const previous = await navigate(cmd.id);
+    if (!previous) return fail("Could not switch message versions.");
+    const restore = (entries: SessionEntry[]) => {
+      const current = chat.state;
+      chat.state = { ...hydrate(current, entries), name: current.name, thinkingLevel: current.thinkingLevel, stats: undefined, prompted: true };
+      chat.evictedTo = 0;
+      const snapshot = this.page(chat, { turns: PAGE_TURNS, bytes: PAGE_BYTES, outline: true });
+      this.evict(chat);
+      chat.seq = this.emit({ handle, events: [{ kind: "branch", snapshot }] }) || chat.seq;
+      this.touch(handle);
+    };
+    if (!cmd.prompt) {
+      restore(entries);
+      return { type: "response", command: cmd.type, success: true };
+    }
+    restore(entries.slice(0, index));
+    // Replay saved text literally, even if a slash command with that name has since been installed.
+    const { message, images } = cmd.prompt;
+    const response = await pi.send<{ disposition: string }>({ type: "prompt", message: message.startsWith("/") ? " " + message : message, images });
+    if (response.success && response.data?.disposition !== "handled") return response;
+    if (!(await navigate(previous))) return fail("Could not restore the original conversation. Reopen this chat.");
+    restore(entries);
+    return fail(response.error ?? "Pi did not start a reply. The original conversation was restored.");
   }
 
   private refreshState(handle: string): void {

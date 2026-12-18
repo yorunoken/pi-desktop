@@ -991,6 +991,13 @@ code.hl span {
   }
 }
 
+@media not (pointer: coarse) {
+  .transcript-message:not(:hover) .message-action:not(:focus-visible):not(:has(:focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 /* Past turns (Transcript's sections, all but the newest three) skip style, layout and paint while off screen, so the
    streaming turn's growth, a resize or opening the chat lays out only what is in view. A turn that has not rendered yet
    is 600px tall; once it has, it keeps the height it last rendered at (`auto`, on every turn so the newest ones have
