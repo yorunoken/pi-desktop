@@ -416,8 +416,8 @@ function createWindow(): void {
       additionalArguments: [`--studio-home=${homedir()}`, `--studio-chat-dir=${chatDir}`, `--studio-launch-cwd=${launchCwd}`, `--pigna-build=${__PIGNA_BUILD__}`, `--pigna-version=${app.getVersion()}`],
     },
   });
-  if (background) {
   if (process.platform !== "darwin") window.setMenuBarVisibility(false);
+  if (background) {
     window.setOpacity(0);
     window.setIgnoreMouseEvents(true);
   }
@@ -686,8 +686,8 @@ function applySettings(next: Settings): Promise<void> {
   current = next;
   const appearance = applyAppearance();
   buildMenu(next.features);
-  syncKeepAwake();
   if (process.platform !== "darwin" && window && !window.isDestroyed()) window.setMenuBarVisibility(false);
+  syncKeepAwake();
   autocomplete.minProb = next.autocompleteMinProb;
   autocomplete.setEnabled(next.autocomplete);
   dictation.setEnabled(next.dictation);
