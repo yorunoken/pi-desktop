@@ -8,7 +8,7 @@ import type { AutocompleteStatus } from "../../../shared/autocomplete";
 import { useDictationStatus } from "../lib/dictation";
 import { useVoiceStatus } from "../state/voice";
 import { KEY_COMMAND } from "../../../shared/voice";
-import { type Feature, FEATURE_LABELS, FEATURES, type SettingsSection, type Task, TASK_DEFAULTS, TASKS, type TaskModel, KEEP_AWAKE_LABELS, KEEP_AWAKE_MODES, MIN_PROB_RANGE, THEMES, type Theme, THINKING_LEVELS, WALLPAPERS } from "../../../shared/settings";
+import { SANDBOX_MODES, SANDBOX_LABELS, type Feature, FEATURE_LABELS, FEATURES, type SettingsSection, type Task, TASK_DEFAULTS, TASKS, type TaskModel, KEEP_AWAKE_LABELS, KEEP_AWAKE_MODES, MIN_PROB_RANGE, THEMES, type Theme, THINKING_LEVELS, WALLPAPERS } from "../../../shared/settings";
 import { author, bugs, homepage, license } from "../../../../package.json";
 import { tildify } from "../lib/format";
 import { WALLPAPER_LABELS, wallpaperStyle } from "../lib/wallpapers";
@@ -571,6 +571,7 @@ function AgentSection({ pi }: { pi: Pi }) {
   /** A row's reset button, while the key is set in the file. */
   const reset = (...keys: PiKey[]) => (keys.some((key) => pi.isSet(key)) ? () => pi.set(Object.fromEntries(keys.map((key) => [key, null]))) : undefined);
   const visuals = useApp((state) => state.settings.visuals);
+  const sandbox = useApp((state) => state.settings.sandbox);
   const yolo = useApp((state) => state.settings.yolo);
   const keepChats = useApp((state) => state.settings.keepChatsOnRestart);
   const autocomplete = useApp((state) => state.settings.autocomplete);
@@ -585,11 +586,22 @@ function AgentSection({ pi }: { pi: Pi }) {
   };
   return (
     <>
-      <PiFileNote pi={pi} />
+      {navigator.userAgent.includes("Linux") && (
+        <Card title="Tool permissions">
+          <Row title="New chats" about="The permission picker in a chat also updates this default.">
+            <Segmented value={sandbox} options={SANDBOX_MODES} labels={SANDBOX_LABELS} onChange={(mode) => void applySettings({ type: "sandbox", mode })} />
+          </Row>
+          <div className="px-4 pb-3 text-[12px] leading-relaxed text-muted">
+            {sandbox === "unrestricted" ? <span className="text-bad">Full access to your files, network and enabled tools. Commands run as you.</span> :
+              sandbox === "protected" ? "Use all enabled tools and the network. Routine edits go straight to your files. Pi asks before risky actions such as deletions, overwrites and running unverified commands. It can miss risks. Yolo stays off." :
+              "Review every batch of changes in a private offline copy (512 MiB max). It skips ignored files, symlinks, common secrets and files over 8 MiB. No network, browser, desktop control, MCP, subagents or third-party tools. Approve changes locally, even with Yolo on."}
+          </div>
+        </Card>
+      )}
       <Card title="Approvals">
         <Row
           title="Yolo"
-          about="Allow everything agents ask for without asking you: browsing any website, Computer Use on any app it may control, and extensions' confirmations, in every chat, including ones already open. Nothing is saved as “Always allow”, and apps Computer Use never controls stay off-limits."
+          about="Allow everything agents ask for without asking you: browsing any website, Computer Use on any app it may control, and extensions' confirmations, in unrestricted chats, including ones already open. Nothing is saved as “Always allow”, and apps Computer Use never controls stay off-limits."
         >
           <Switch on={yolo} onChange={(on) => void applySettings({ type: "yolo", on })} />
         </Row>
@@ -606,12 +618,13 @@ function AgentSection({ pi }: { pi: Pi }) {
         {!navigator.userAgent.includes("Windows") && (
           <Row
             title="Keep chats running on restart"
-            about="Restart now (after an update) hands running chats to the new Pi Desktop instead of stopping them: a reply in progress goes on. Quitting still stops them. Applies to chats you open afterwards."
+            about="Restart now (after an update) hands unrestricted chats to the new Pi Desktop instead of stopping them: a reply in progress goes on. Quitting still stops them. Applies to chats you open afterwards."
           >
             <Switch on={keepChats} onChange={(on) => void applySettings({ type: "keepChatsOnRestart", on })} />
           </Row>
         )}
       </Card>
+      <PiFileNote pi={pi} />
       <Card title="Messages while pi works">
         <Row title="Steering" about="Messages you send while pi works, delivered after its current step." onReset={reset("steeringMode")}>
           {choice("steeringMode", QUEUE_LABELS)}

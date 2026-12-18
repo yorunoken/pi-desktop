@@ -356,7 +356,13 @@ export function createHostCore(deps: HostDeps): Record<string, HostMethodDef> {
       },
       async (_ctx, { path, name }) => (await piDirs(), host.rename(path, name)),
     ),
-    "chat.command": any<{ handle: string; command: RpcCommand }>("remote", (_ctx, { handle, command }) => host.command(handle, command)),
+    "chat.command": any<{ handle: string; command: RpcCommand }>("remote", async (ctx, { handle, command }) => {
+      const response = await host.command(handle, command, callerOf(ctx));
+      if (ctx.client === "desktop" && command.type === "set_sandbox" && response.success) {
+        await settings.apply({ type: "sandbox", mode: command.mode });
+      }
+      return response;
+    }),
     "chat.detach": any<{ handle: string }>("remote", (ctx, { handle }) => host.detach(handle, ctx.clientId)),
     "chat.attach": any<{ handle: string }>("remote", async (ctx, { handle }) => {
       try {
@@ -707,6 +713,7 @@ export function createHostCore(deps: HostDeps): Record<string, HostMethodDef> {
     }),
     "settings.get": any("remote", () => settings.get()),
     "settings.apply": any<{ op: SettingsOp; baseRev?: number }>("remote", (ctx, { op, baseRev }) => {
+      if (op?.type === "sandbox" && ctx.client !== "desktop") throw new HostError("scope_denied", "Only the desktop can change sandbox mode");
       // Yolo lets every chat act without asking: only the person at the Mac may switch it.
       if (op?.type === "yolo" && ctx.client !== "desktop") throw new HostError("scope_denied", "yolo can only be changed on the Mac");
       // Where git writes worktrees: a folder on the Mac, picked there.

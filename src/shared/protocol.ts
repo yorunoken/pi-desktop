@@ -180,6 +180,7 @@ export interface SlashCommand {
 // ── Commands (stdin) ────────────────────────────────────────────────────────
 
 export type RpcCommand =
+  | { type: "set_sandbox"; mode: import("./settings").SandboxMode }
   | { type: "prompt"; message: string; images?: ImageContent[]; streamingBehavior?: "steer" | "followUp" }
   | { type: "steer"; message: string; images?: ImageContent[] }
   | { type: "follow_up"; message: string; images?: ImageContent[] }

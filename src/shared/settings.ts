@@ -78,7 +78,12 @@ export const MIN_PROB_RANGE = { min: 0.05, max: 0.9, step: 0.05 } as const;
 export const isMinProb = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= MIN_PROB_RANGE.min && value <= MIN_PROB_RANGE.max;
 
+export const SANDBOX_MODES = ["strict", "protected", "unrestricted"] as const;
+export type SandboxMode = (typeof SANDBOX_MODES)[number];
+export const SANDBOX_LABELS = { protected: "Approve for me", strict: "Ask for approval", unrestricted: "Unrestricted" };
+
 export interface Settings {
+  sandbox: SandboxMode;
   version: 1;
   features: Record<Feature, boolean>;
   theme: Theme;
@@ -87,7 +92,7 @@ export interface Settings {
   wallpaperLoop: boolean;
   /** Beta: agents may add small sandboxed HTML visuals to replies. Read when a chat starts. */
   visuals: boolean;
-  /** Yolo: every chat's approvals (browser origins, Computer Use apps, extensions' confirms) are allowed without a
+  /** Yolo: unrestricted chats' approvals (browser origins, Computer Use apps, extensions' confirms) are allowed without a
    * card, for this run only. Read at each approval, so live chats follow it. Only the desktop may change it. */
   yolo: boolean;
   /** Beta: chats started while it is on keep running through a restart (Restart now after an update) and the next
@@ -118,6 +123,7 @@ export interface Settings {
 }
 
 export type SettingsOp =
+  | { type: "sandbox"; mode: SandboxMode }
   | { type: "feature"; feature: Feature; enabled: boolean }
   | { type: "theme"; theme: Theme }
   | { type: "wallpaper"; wallpaper: Wallpaper }
@@ -154,6 +160,7 @@ export const emptySettings = (): Settings => ({
   wallpaper: "monet",
   wallpaperLoop: false,
   visuals: false,
+  sandbox: "protected",
   yolo: false,
   keepChatsOnRestart: false,
   autocomplete: false,
@@ -232,6 +239,10 @@ export function applySettingsOp(settings: Settings, op: SettingsOp): Settings {
       if (typeof op.on !== "boolean") throw new SettingsError(`cannot turn visuals ${String(op.on)}`);
       return settings.visuals === op.on ? settings : { ...settings, visuals: op.on };
     }
+    case "sandbox": {
+      if (!SANDBOX_MODES.includes(op.mode)) throw new SettingsError("Unknown sandbox mode");
+      return settings.sandbox === op.mode ? settings : { ...settings, sandbox: op.mode };
+    }
     case "yolo": {
       if (typeof op.on !== "boolean") throw new SettingsError(`cannot turn yolo ${String(op.on)}`);
       return settings.yolo === op.on ? settings : { ...settings, yolo: op.on };
@@ -298,7 +309,7 @@ export function applySettingsOp(settings: Settings, op: SettingsOp): Settings {
 /** Whether a change would overwrite a value changed since `base` (the settings its author saw; undefined when too old
  * to know). Only the choice settings (theme, wallpaper, task models) conflict; switches are last-writer-wins. */
 export function settingsConflict(base: Settings | undefined, current: Settings, op: SettingsOp): boolean {
-  if (op?.type !== "theme" && op?.type !== "wallpaper" && op?.type !== "model") return false;
+  if (op?.type !== "sandbox" && op?.type !== "theme" && op?.type !== "wallpaper" && op?.type !== "model") return false;
   const field = (settings: Settings) => (op.type === "model" ? JSON.stringify(settings.models[op.task]) : settings[op.type]);
   return base === undefined || field(base) !== field(current);
 }
@@ -324,6 +335,8 @@ export function parseSettings(raw: unknown): { settings: Settings; dropped: numb
   else if (file.wallpaperLoop !== undefined) dropped++;
   if (typeof file.visuals === "boolean") settings.visuals = file.visuals;
   else if (file.visuals !== undefined) dropped++;
+  if (SANDBOX_MODES.includes(file.sandbox as SandboxMode)) settings.sandbox = file.sandbox as SandboxMode;
+  else if (file.sandbox !== undefined) dropped++;
   if (typeof file.yolo === "boolean") settings.yolo = file.yolo;
   else if (file.yolo !== undefined) dropped++;
   if (typeof file.keepChatsOnRestart === "boolean") settings.keepChatsOnRestart = file.keepChatsOnRestart;

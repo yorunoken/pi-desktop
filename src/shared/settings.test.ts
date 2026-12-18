@@ -5,6 +5,14 @@ import { applySettingsOp, emptySettings, parseSettings, pickModel, SettingsError
 const start = emptySettings();
 
 describe("applySettingsOp", () => {
+  it("defaults to protected and persists only recognized sandbox modes", () => {
+    expect(parseSettings({}).settings.sandbox).toBe("protected");
+    expect(parseSettings({ sandbox: "unknown" }).settings.sandbox).toBe("protected");
+    for (const mode of ["protected", "strict", "unrestricted"] as const) {
+      expect(parseSettings(applySettingsOp(start, { type: "sandbox", mode })).settings.sandbox).toBe(mode);
+    }
+  });
+
   it("has every feature on and follows the system's appearance by default", () => {
     expect(start.features).toEqual({ kanban: true, laments: true, github: true, atp: true });
     expect(start.theme).toBe("system");

@@ -120,6 +120,7 @@ export interface SessionState {
   /** Set by agent_start: the next user message is the run's own prompt, never a steer. */
   awaitingPrompt?: boolean;
   dialogs: ExtensionUiDialog[];
+  sandbox?: import("./settings").SandboxMode;
   statuses: Record<string, string>;
   widgets: Record<string, { lines: string[]; placement: "aboveEditor" | "belowEditor" }>;
   editorText?: { text: string; nonce: number };
@@ -228,6 +229,7 @@ export function reduceHostEvent(state: SessionState, event: HostEvent, now: numb
       const next: SessionState = {
         ...state,
         phase: "ready",
+        sandbox: event.sandbox ?? state.sandbox,
         model: event.state.model,
         thinkingLevel: event.state.thinkingLevel,
         autoCompaction: event.state.autoCompactionEnabled,

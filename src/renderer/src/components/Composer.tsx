@@ -1,6 +1,7 @@
-import { ArrowUp, Brain, Check, ChevronDown, Cpu, FileText, Folder, MessageSquare, Pin, PinOff, Plus, Square, SquareKanban, X, Zap } from "./icons";
+import { ArrowUp, Brain, Check, ChevronDown, Cpu, FileText, Folder, MessageSquare, Pin, PinOff, Plus, ShieldAlert, ShieldQuestion, SquareTerminal, Square, SquareKanban, X, Zap } from "./icons";
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Card, COLUMN_LABELS } from "../../../shared/board";
+import { SANDBOX_LABELS, SANDBOX_MODES, type SandboxMode } from "../../../shared/settings";
 import type { Model, SlashCommand, ThinkingLevel } from "../../../shared/protocol";
 import type { Annotation } from "../../../shared/browser";
 import type { Attachment } from "../lib/attachments";
@@ -15,6 +16,7 @@ import { toggleModelPin, usePinnedModels } from "../lib/model-pins";
 import { isDraft, type SessionState } from "../../../shared/session-state";
 import {
   attachFiles,
+  command,
   compact,
   composerCard,
   interrupt,
@@ -83,6 +85,7 @@ const caretAtEnd = (element: HTMLTextAreaElement) => element.selectionStart === 
 export type ComposerSession = Pick<
   SessionState,
   | "handle"
+  | "sandbox"
   | "sessionPath"
   | "cwd"
   | "phase"
@@ -103,7 +106,7 @@ export type ComposerSession = Pick<
 export function composerFields(session: SessionState | undefined): ComposerSession | undefined {
   if (!session) return undefined;
   const { handle, sessionPath, cwd, phase, running, compacting, editorText, dialogs, widgets, queue, model, modelRef, thinkingLevel, stats, autoCompaction } = session;
-  return { handle, sessionPath, cwd, phase, running, compacting, editorText, dialogs, widgets, queue, model, modelRef, thinkingLevel, stats, autoCompaction, cacheHit: lastCacheHit(session.items), fast: isFast(session.statuses), empty: isDraft(session) };
+  return { handle, sandbox: session.sandbox, sessionPath, cwd, phase, running, compacting, editorText, dialogs, widgets, queue, model, modelRef, thinkingLevel, stats, autoCompaction, cacheHit: lastCacheHit(session.items), fast: isFast(session.statuses), empty: isDraft(session) };
 }
 
 /**
@@ -470,6 +473,7 @@ function ComposerBox({ session, placeholder, floating }: { session: ComposerSess
 
         <div className="flex items-center gap-1 px-2 pb-2">
           <AttachButton handle={handle} disabled={exited} />
+          {!floating && navigator.userAgent.includes("Linux") && session.phase === "ready" && <SandboxMenu session={session} />}
           {dictation.on && <DictationButton dictation={dictation} />}
           <VoiceCallButton cwd={session.cwd} />
           <ModelMenu session={session} />
@@ -516,6 +520,70 @@ function ComposerBox({ session, placeholder, floating }: { session: ComposerSess
 function SessionTokenRate({ handle, running }: { handle: string; running: boolean }) {
   const items = useApp((state) => state.sessions[handle]?.items);
   return items ? <TokenRate items={items} running={running} /> : null;
+}
+
+const permissions = {
+  strict: { icon: ShieldQuestion, detail: "Work offline in a private copy and review every change" },
+  protected: { icon: SquareTerminal, detail: "Use all enabled tools and ask before risky actions" },
+  unrestricted: { icon: ShieldAlert, detail: "Allow direct access to your files, network and tools" },
+};
+
+function SandboxMenu({ session }: { session: ComposerSession }) {
+  const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const mode = session.sandbox ?? "unrestricted";
+  const Icon = permissions[mode].icon;
+  const busy = session.running || session.compacting || session.dialogs.length > 0;
+  const choose = async (next: SandboxMode) => {
+    close();
+    setSwitching(true);
+    try {
+      await command(session.handle, { type: "set_sandbox", mode: next });
+    } finally {
+      setSwitching(false);
+    }
+  };
+  return (
+    <div className="relative min-w-10">
+      <button
+        type="button"
+        disabled={!!busy || switching}
+        aria-expanded={open}
+        aria-label={`Chat permissions: ${SANDBOX_LABELS[mode]}`}
+        title={busy ? "Change permissions when this chat is idle" : `Chat permissions: ${SANDBOX_LABELS[mode]}`}
+        onClick={() => setOpen(true)}
+        className={`flex max-w-full items-center gap-1.5 rounded-full px-2 py-1 text-[12px] enabled:hover:bg-raised disabled:opacity-70 ${mode === "unrestricted" ? "bg-warn/10 text-warn" : "text-muted hover:text-fg"}`}
+      >
+        <Icon size={14} className="shrink-0" />
+        <span className="truncate">{switching ? "Switching…" : SANDBOX_LABELS[mode]}</span>
+      </button>
+      <Popover open={open && !busy} onClose={close} className="bottom-full -left-2 mb-2 w-87 max-w-[calc(100vw-5rem)] p-1.5">
+        <div className="px-2 pt-1 pb-1.5 text-[12px] text-muted">Use this mode here and in new chats.</div>
+        {SANDBOX_MODES.map((option) => {
+          const { icon: Mark, detail } = permissions[option];
+          const selected = option === mode;
+          const warning = option === "unrestricted";
+          return (
+            <button
+              type="button"
+              key={option}
+              aria-pressed={selected}
+              onClick={() => void choose(option)}
+              className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-raised ${warning ? "text-warn" : "text-fg"}`}
+            >
+              <Mark size={15} className="shrink-0" />
+              <span className="flex-1">
+                <span className="block text-[13px] font-medium">{SANDBOX_LABELS[option]}</span>
+                <span className={`block text-[11.5px] leading-4 ${warning ? "" : "text-muted"}`}>{detail}</span>
+              </span>
+              {selected && <Check size={15} />}
+            </button>
+          );
+        })}
+      </Popover>
+    </div>
+  );
 }
 
 /**

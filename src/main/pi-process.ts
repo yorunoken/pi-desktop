@@ -111,6 +111,8 @@ export class PiProcess {
   private seq = 0;
   private exited = false;
   private closing = false;
+  private approvalsReady = false;
+  private approvalStartup?: Promise<boolean>;
   private readonly gone: Promise<void>;
   private settled!: () => void;
 
@@ -252,6 +254,12 @@ export class PiProcess {
     if (this.exited) {
       return Promise.resolve({ type: "response", command: command.type, success: false, error: "pi is not running" });
     }
+    if (this.options.env?.PIGNA_SANDBOX === "protected" && !this.approvalsReady && ["prompt", "steer", "follow_up"].includes(command.type)) {
+      // Prompts can arrive while Pi is still binding extensions.
+      this.approvalStartup ??= this.send({ type: "get_state" }).then(() => this.approvalsReady);
+      return this.approvalStartup.then((ready) => ready && this.approvalsReady ? this.send<T>(command) :
+        { type: "response", command: command.type, success: false, error: "Pi's approval checks are unavailable. Reopen the chat." });
+    }
     const id = `${this.ids}${++this.seq}`;
     return new Promise((resolve) => {
       this.pending.set(id, { resolve: resolve as Pending["resolve"] });
@@ -341,6 +349,10 @@ export class PiProcess {
         } else if (!record.success) {
           log.warn(this.options.tag, `${record.command}: ${record.error ?? "failed"}`);
         }
+        continue;
+      }
+      if (record.type === "extension_ui_request" && record.method === "setStatus" && record.statusKey === "pi-desktop-approvals") {
+        this.approvalsReady = record.statusText === "ready";
         continue;
       }
       if (record.type === "extension_error") {

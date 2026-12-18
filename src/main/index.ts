@@ -230,6 +230,7 @@ const host = new SessionHost((batch) => hub.publishBatch(`chat:${batch.handle}`,
   // The Computer Use helpers: a macOS app, and on Linux a Python helper for KDE Plasma (native/computer-use-linux).
   computer: (process.platform === "darwin" || process.platform === "linux") && (await computerPolicy.get()).enabled,
   visuals: (await settings.get()).visuals,
+  sandbox: process.platform === "linux" ? (await settings.get()).sandbox : "unrestricted",
   keepOnRestart: (await settings.get()).keepChatsOnRestart,
 }), () => current.yolo, chatDir);
 host.onGlobal(publish);

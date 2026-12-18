@@ -65,7 +65,7 @@ function DialogCard({ handle, dialog }: { handle: string; dialog: ExtensionUiDia
             <Ansi text={dialog.title} />
           </div>
           {dialog.method === "confirm" && dialog.message && (
-            <div className="selectable mt-1 whitespace-pre-wrap text-[13px] text-muted">
+            <div className="selectable mt-1 max-h-[35vh] overflow-auto whitespace-pre-wrap break-words text-[13px] text-muted">
               <Ansi text={dialog.message} />
             </div>
           )}
@@ -92,10 +92,10 @@ function DialogCard({ handle, dialog }: { handle: string; dialog: ExtensionUiDia
         )}
         {dialog.method === "confirm" && (
           <div className="flex gap-2">
-            <button type="button" data-autofocus onClick={() => confirm(true)} className="rounded-lg bg-accent px-3 py-1.5 touch:px-5 touch:py-2.5 text-[13px] touch:text-[15px] font-medium text-white">
+            <button type="button" onClick={() => confirm(true)} className="rounded-lg bg-accent px-3 py-1.5 touch:px-5 touch:py-2.5 text-[13px] touch:text-[15px] font-medium text-white">
               Allow
             </button>
-            <button type="button" onClick={() => confirm(false)} className="rounded-lg border border-line px-3 py-1.5 touch:px-5 touch:py-2.5 text-[13px] touch:text-[15px] text-muted hover:text-fg">
+            <button type="button" data-autofocus onClick={() => confirm(false)} className="rounded-lg border border-line px-3 py-1.5 touch:px-5 touch:py-2.5 text-[13px] touch:text-[15px] text-muted hover:text-fg">
               Deny
             </button>
           </div>

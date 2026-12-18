@@ -125,7 +125,7 @@ export interface AttentionSummary {
 /** What the host pushes on `chat:<handle>`. The first three are today's `HostEvent` (src/shared/ipc.ts). */
 export type HostEvent =
   | { kind: "rpc"; record: SessionEvent | ExtensionUiRequest }
-  | { kind: "ready"; state: RpcSessionState }
+  | { kind: "ready"; sandbox?: import("./settings").SandboxMode; state: RpcSessionState }
   | { kind: "exit"; code: number | null; signal: string | null; error?: string; stderrTail: string }
   /** A dialog (extension UI or a main-owned approval) was settled; every client drops its card. */
   | { kind: "dialog_resolved"; id: string; by: Actor; outcome: DialogOutcome }

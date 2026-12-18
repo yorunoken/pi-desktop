@@ -11,7 +11,7 @@ import { type Actor, actorOf, type AttentionSummary, type ChatSnapshot, type Cli
 import type { OpenSessionRequest, OpenSessionResult } from "../shared/ipc";
 import { answersFrom, type AskQuestion, type AskResult, defaultAnswers } from "../shared/ask";
 import { DIALOG_METHODS, type ExtensionUiResponse, type RpcCommand, type RpcOutput, RpcResponse, RpcSessionState, type SessionEntry } from "../shared/protocol";
-import { type Feature, yoloOption } from "../shared/settings";
+import { type Feature, SANDBOX_MODES, type SandboxMode, yoloOption } from "../shared/settings";
 import { attention, createSession, hydrate, isDisposable, isDraft, isListed, type Item, leanRecord, reduceHostEvent, runOutcome, type RunOutcome, type SessionState } from "../shared/session-state";
 import { applyQueueOp, type Queues } from "../shared/queue";
 import { turnOutline } from "../shared/turn-outline";
@@ -33,7 +33,7 @@ const APPROVAL_TIMEOUT_MS = 10 * 60_000;
 /** Dialogs answered lately are remembered per chat, so a late second answer reads "already answered", not "unknown". */
 const RESOLVED_KEPT = 200;
 /** Commands that read or change pi's queues or run state: serialized with `interrupt` and `editQueue`. */
-const ORDERED = new Set<RpcCommand["type"]>(["prompt", "steer", "follow_up", "clear_queue", "abort"]);
+const ORDERED = new Set<RpcCommand["type"]>(["set_sandbox", "prompt", "steer", "follow_up", "clear_queue", "abort"]);
 /** The desktop window: trusted, the default caller. */
 const DESKTOP: HostCtx = { caller: "desktop", clientId: "desktop", bootId: "" };
 const HANDLE = /^[a-z0-9]{6,32}$/;
@@ -51,7 +51,8 @@ const SPARE_KEPT_MS = 10 * 60_000;
 const EXCLUDED_TOOLS = process.env.PIGNA_EXCLUDE_TOOLS ?? "run,snapshot,screenshot";
 
 /** What is on when a chat starts: the Settings page's features, and Computer Use. */
-export type SessionFeatures = Record<Feature | "computer" | "visuals" | "keepOnRestart", boolean>;
+export type SessionFeatures = Record<Feature | "computer" | "visuals" | "keepOnRestart", boolean> & { sandbox?: SandboxMode };
+const guarded = (features: SessionFeatures) => features.sandbox === "protected" || features.sandbox === "strict";
 const NONE: SessionFeatures = { kanban: false, laments: false, github: false, atp: false, computer: false, visuals: false, keepOnRestart: false };
 
 /**
@@ -80,6 +81,8 @@ export interface ChatBatch {
 
 /** A chat the host keeps alive: its pi process, authoritative state, and who is attached. */
 interface Live {
+  guarded?: boolean;
+  replacing?: boolean;
   pi: PiProcess;
   cwd: string;
   state: SessionState;
@@ -261,7 +264,22 @@ export class SessionHost {
   /** `trust`: whether pi may load the project's own resources, when pi cannot tell from the cwd itself. */
   /** @internal exposed for tests */
   piArgs(handle: string, trust: boolean | undefined, atp: AtpSession | undefined, features: SessionFeatures): { args: string[]; env: Record<string, string> } {
+    if (features.sandbox === "strict") {
+      const args = [
+        "--no-approve", "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates",
+        "--tools", "project_read,project_edit,project_write,project_bash,ask_user",
+        "-e", onDisk("resources", "sandbox-extension.ts"), "-e", this.extensions.ask,
+        "-e", this.extensions.title, "-e", this.extensions.fast,
+        "--append-system-prompt", this.prompt,
+      ];
+      if (atp) args.push("--session-dir", this.atpSessions);
+      return { args, env: { PIGNA_SANDBOX: features.sandbox, PIGNA_BRIDGE: this.bridge.url, PIGNA_TOKEN: this.bridge.register(handle) } };
+    }
     const args = ["-e", this.extensions.browser, "-e", this.extensions.theme, "-e", this.extensions.threads, "-e", this.extensions.title, "-e", this.extensions.subagentModels, "-e", this.extensions.subagents, "-e", this.extensions.fast, "--append-system-prompt", this.prompt];
+    // Pi restores the previous turn's tool list when resuming a sandboxed transcript.
+    if (features.sandbox && process.platform === "linux") {
+      args.push("--tools", "+read,+bash,+edit,+write,+grep,+find,+ls,+codemode,+tool_search", "-e", onDisk("resources", "approval-extension.ts"));
+    }
     if (features.visuals) args.push("-e", onDisk("resources", "visual-extension.ts"), "--skill", this.skills.inlineVisuals);
     if (features.kanban) args.push("-e", this.extensions.kanban);
     if (features.laments) args.push("-e", this.extensions.laments);
@@ -275,7 +293,7 @@ export class SessionHost {
     const token = this.bridge.register(handle);
     // A CDP endpoint over the chat's pane tabs, for browser-use and other CDP clients the agent runs (cdp-endpoint.ts).
     const cdp = `${this.bridge.url.replace(/^http:/, "ws:")}/cdp/${token}`;
-    return { args, env: { PIGNA_BRIDGE: this.bridge.url, PIGNA_TOKEN: token, PIGNA_CDP: cdp } };
+    return { args, env: { ...(features.sandbox && { PIGNA_SANDBOX: features.sandbox }), PIGNA_BRIDGE: this.bridge.url, PIGNA_TOKEN: token, PIGNA_CDP: cdp } };
   }
 
   /** An ATP chat: its own session folder, the ATP skills of its role, and its role's prompt (src/shared/atp.ts). */
@@ -328,7 +346,7 @@ export class SessionHost {
     const tag = `pi·${handle.slice(0, 4)}`;
     const trust = await this.trustOf(cwd);
 
-    const features = await this.features().catch(() => NONE);
+    const features = await this.features();
     if (atp && !features.atp) throw new Error("ATP is turned off in pi-gna's Settings");
     // The bridge starts beside the window, not before it; a pi learns its URL at spawn.
     await this.bridge.start();
@@ -347,9 +365,10 @@ export class SessionHost {
       this.bridge.rename(spare.handle, handle);
       log.info(spare.tag, `adopted by ${tag}, warm for ${Math.round((Date.now() - spare.since) / 1000)} s`);
     }
-    const pi = spare?.pi ?? new PiProcess({ cwd, sessionPath, tag, detachable: features.keepOnRestart, ...this.piArgs(handle, trust, atp, features) }, handlers);
+    const pi = spare?.pi ?? new PiProcess({ cwd, sessionPath, tag, detachable: features.keepOnRestart && !guarded(features), ...this.piArgs(handle, trust, atp, features) }, handlers);
     const entries = sessionPath ? readActiveBranch(sessionPath) : Promise.resolve([]);
     const chat: Live = {
+      guarded: guarded(features),
       pi,
       cwd,
       state: createSession(handle, cwd, sessionPath, atp),
@@ -372,7 +391,7 @@ export class SessionHost {
     void pi.send<RpcSessionState>({ type: "get_state" }).then((response) => {
       if (abandoned || !response.success || !response.data) return;
       log.info(tag, `ready in ${Date.now() - started} ms  (${response.data.model?.provider}/${response.data.model?.id}, ${response.data.thinkingLevel})${spare ? "  spare" : ""}`);
-      this.push(handle, [{ kind: "ready", state: response.data }]);
+      this.push(handle, [{ kind: "ready", state: response.data, sandbox: features.sandbox }]);
       // The next New chat in this folder will want a pi too: start one while nobody waits on it.
       if (lease?.client && !atp) this.planSpare(this.chatDir && isChatDir(cwd, this.chatDir) ? this.chatDir : cwd);
     });
@@ -415,14 +434,22 @@ export class SessionHost {
   private rpcHandlers(handle: string, tag: string, pi: () => PiProcess, abandoned = () => false): PiProcessHandlers {
     return {
       onRecords: (records) => {
-        if (abandoned()) return;
-        const shown = this.yolo() ? records.filter((record) => !this.autoApprove(pi(), tag, record)) : records;
+        if (abandoned() || this.live.get(handle)?.replacing) return;
+        const shown = this.yolo() && !this.live.get(handle)?.guarded ? records.filter((record) => !this.autoApprove(pi(), tag, record)) : records;
         this.push(handle, shown.map((record) => ({ kind: "rpc", record: leanRecord(record) })));
+        if (records.some((record) => record.type === "agent_settled")) {
+          const state = this.live.get(handle)?.state;
+          if (state?.sandbox === "protected") {
+            for (const dialog of state.dialogs) {
+              if (dialog.method === "confirm" && dialog.title.endsWith(" once?")) this.settleDialog(handle, dialog.id, "desktop", "cancelled");
+            }
+          }
+        }
         if (records.some((record) => record.type === "agent_start")) this.started(handle);
         if (records.some((record) => record.type === "agent_end" && !record.willRetry)) this.ended(handle);
       },
       onExit: (exit) => {
-        if (abandoned()) return;
+        if (abandoned() || this.live.get(handle)?.replacing) return;
         const loading = this.live.get(handle)?.loading;
         if (loading) {
           loading.exit = () => this.exited(handle, exit);
@@ -471,12 +498,50 @@ export class SessionHost {
   private send(handle: string, command: RpcCommand): Promise<RpcResponse> {
     const chat = this.live.get(handle);
     if (!chat) return Promise.resolve({ type: "response", command: command.type, success: false, error: "session is not running" });
+    if (command.type === "set_sandbox") return this.switchSandbox(handle, chat, command.mode);
+    if (command.type === "bash" && chat.guarded) return Promise.resolve({ type: "response", command: "bash", success: false, error: "Direct host commands are disabled in sandboxed chats." });
     // A chat you prompted from pi-gna stays alive when everyone navigates away, until it is idle a while (`stopIdle`).
     if (command.type === "prompt" || command.type === "steer" || command.type === "follow_up") chat.state = { ...chat.state, prompted: true };
     const sent = chat.pi.send(command);
     // The host's snapshot is what a client joining later (phone, another window) shows: keep its model and thinking level current.
     if (command.type === "set_model" || command.type === "set_thinking_level") void sent.then((response) => response.success && this.refreshState(handle));
     return sent;
+  }
+
+  private async switchSandbox(handle: string, chat: Live, mode: SandboxMode): Promise<RpcResponse> {
+    const reply = (error?: string): RpcResponse => ({ type: "response", command: "set_sandbox", success: !error, error });
+    if (process.platform !== "linux" || !SANDBOX_MODES.includes(mode)) return reply("Invalid sandbox mode");
+    const { cwd } = chat;
+    const features = { ...(await this.features()), sandbox: mode };
+    const trust = await this.trustOf(cwd);
+    const state = chat.state;
+    if (this.live.get(handle) !== chat || this.closing || state.phase !== "ready" || state.running || state.compacting || state.dialogs.length || chat.holds.size || state.atp)
+      return reply("Switch permissions when this chat is idle.");
+    if (state.sandbox === mode) return reply();
+    const draft = isDraft(state);
+    const sessionPath = draft ? undefined : state.sessionPath;
+    if (!draft && !sessionPath) return reply("This conversation has no saved session.");
+    const tag = `pi·${handle.slice(0, 4)}`;
+    // Keep the chat and its leases, but retire the process and its bridge credentials before changing access.
+    chat.replacing = true;
+    this.bridge.unregister(handle);
+    await chat.pi.close();
+    chat.replacing = false;
+    if (this.closing || this.live.get(handle) !== chat) return reply("Chat closed");
+    chat.guarded = guarded(features);
+    const { args, env } = this.piArgs(handle, trust, undefined, features);
+    if (state.model) args.push("--provider", state.model.provider, "--model", state.model.id);
+    if (state.thinkingLevel) args.push("--thinking", state.thinkingLevel);
+    const pi = new PiProcess({ cwd, tag, args, env, sessionPath, detachable: features.keepOnRestart && !chat.guarded }, this.rpcHandlers(handle, tag, () => chat.pi));
+    chat.pi = pi;
+    chat.state = { ...state, statuses: {}, widgets: {} };
+    const response = await pi.send<RpcSessionState>({ type: "get_state" });
+    if (!response.success || !response.data || this.live.get(handle) !== chat) {
+      await pi.close();
+      return reply(response.error ?? "Could not restart Pi");
+    }
+    this.push(handle, [{ kind: "ready", state: response.data, sandbox: mode }]);
+    return reply();
   }
 
   private refreshState(handle: string): void {
@@ -797,7 +862,8 @@ export class SessionHost {
       }
     }
     const trust = await this.trustOf(cwd).catch(() => undefined);
-    const features = await this.features().catch(() => NONE);
+    const features = await this.features().catch(() => undefined);
+    if (!features) return this.discardEmptyDraft(cwd);
     const inputs = await piInputs(cwd);
     await this.bridge.start();
     if (turn !== this.spareTurn) return this.discardEmptyDraft(cwd);
@@ -811,7 +877,7 @@ export class SessionHost {
     const relay = new Relay((exit) => {
       if (this.spare?.relay === relay) void this.retireSpare(`pi exited (${exit.error ?? exit.signal ?? `code ${exit.code}`})`);
     });
-    const pi = new PiProcess({ cwd, tag, detachable: features.keepOnRestart, ...this.piArgs(handle, trust, undefined, features) }, relay);
+    const pi = new PiProcess({ cwd, tag, detachable: features.keepOnRestart && !guarded(features), ...this.piArgs(handle, trust, undefined, features) }, relay);
     const timer = setTimeout(() => this.spare?.pi === pi && void this.retireSpare(`unused for ${SPARE_KEPT_MS / 60_000} min`), SPARE_KEPT_MS);
     timer.unref?.();
     this.spare = { handle, tag, cwd, trust, features: JSON.stringify(features), inputs, pi, relay, since: Date.now(), timer };
@@ -948,7 +1014,7 @@ export class SessionHost {
    * the user dismisses it, the wait runs out or the chat ends. With yolo on, its allowing option without a card. */
   requestChoice(handle: string, title: string, options: string[]): Promise<string | undefined> {
     if (!this.live.has(handle)) return Promise.resolve(undefined);
-    const allow = this.yolo() ? yoloOption(options) : undefined;
+    const allow = this.yolo() && !this.live.get(handle)?.guarded ? yoloOption(options) : undefined;
     if (allow !== undefined) {
       log.info(`pi·${handle.slice(0, 4)}`, `yolo approved "${title}" (${allow})`);
       return Promise.resolve(allow);
@@ -1091,6 +1157,7 @@ export class SessionHost {
     const chat = this.live.get(handle);
     if (!chat) return;
     this.push(handle, [{ kind: "closed", by }]);
+    chat.replacing = false;
     await chat.pi.close();
   }
 

@@ -67,6 +67,15 @@ describe.skipIf(process.platform === "win32")("PiProcess over FIFOs", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it("refuses prompts when the approval extension failed to start", async () => {
+    const pi = new PiProcess({ cwd: dir, tag: "t", env: { PIGNA_SANDBOX: "protected" } }, collect().handlers);
+    try {
+      await expect(pi.send({ type: "prompt", message: "test" })).resolves.toMatchObject({ success: false, error: expect.stringContaining("approval checks") });
+    } finally {
+      await pi.close();
+    }
+  });
+
   it("answers commands, and close stops pi and removes its folder", async () => {
     const { exits, handlers } = collect();
     const pi = new PiProcess({ cwd: dir, tag: "t", detachable: true }, handlers);

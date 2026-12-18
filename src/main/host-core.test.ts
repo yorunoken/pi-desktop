@@ -77,6 +77,7 @@ describe("host methods table", () => {
 
   it("lets only the desktop switch yolo or move the worktrees", async () => {
     calls.length = 0;
+    expect(() => dispatch(core, phone(), "settings.apply", { op: { type: "sandbox", mode: "unrestricted" } })).toThrow(expect.objectContaining({ code: "scope_denied" }));
     expect(() => dispatch(core, phone(), "settings.apply", { op: { type: "yolo", on: true } })).toThrow(expect.objectContaining({ code: "scope_denied" }));
     expect(() => dispatch(core, phone(), "settings.apply", { op: { type: "worktreeBase", path: "/tmp" } })).toThrow(expect.objectContaining({ code: "scope_denied" }));
     await dispatch(core, phone(), "settings.apply", { op: { type: "visuals", on: true } });
@@ -85,6 +86,20 @@ describe("host methods table", () => {
       ["settings.apply", { type: "visuals", on: true }, undefined],
       ["settings.apply", { type: "yolo", on: true }, undefined],
     ]);
+  });
+
+  it("remembers successful desktop permission changes as the default for new chats", async () => {
+    const request = { handle: "chat", command: { type: "set_sandbox", mode: "strict" } } as const;
+    const success = { type: "response", command: "set_sandbox", success: true };
+    const failure = { ...success, success: false, error: "Switch permissions when this chat is idle." };
+    const command = vi.fn().mockResolvedValueOnce(failure).mockResolvedValueOnce(success);
+    const apply = vi.fn();
+    const permissionCore = createHostCore({ ...deps, host: { command }, settings: { apply } } as unknown as HostDeps);
+
+    await expect(dispatch(permissionCore, desktop(), "chat.command", request)).resolves.toEqual(failure);
+    expect(apply).not.toHaveBeenCalled();
+    await expect(dispatch(permissionCore, desktop(), "chat.command", request)).resolves.toEqual(success);
+    expect(apply).toHaveBeenCalledExactlyOnceWith({ type: "sandbox", mode: "strict" });
   });
 
   it("refuses unknown names, including inherited ones", () => {

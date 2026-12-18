@@ -59,6 +59,29 @@ const base: SessionFeatures = { kanban: false, laments: false, github: false, at
 const argsFor = (features: SessionFeatures, atp?: Parameters<SessionHost["piArgs"]>[2]) =>
   new SessionHost(() => {}, bridge as unknown as AgentBridge, "/atp").piArgs("abcdef", undefined, atp, features).args;
 
+describe("Linux sandbox modes", () => {
+  it("isolates project tools and questions in strict mode", () => {
+    const args = argsFor({ ...base, sandbox: "strict", computer: true, visuals: true });
+    expect(args).toEqual(expect.arrayContaining(["--no-extensions", "--no-mcp", "--no-approve", join("/app", "resources", "sandbox-extension.ts")]));
+    expect(args[args.indexOf("--tools") + 1]).toBe("project_read,project_edit,project_write,project_bash,ask_user");
+  });
+  it("uses the unrestricted tool set with an approval hook in protected mode", () => {
+    const features = { ...base, computer: true, visuals: true, kanban: true };
+    const host = new SessionHost(() => {}, bridge as unknown as AgentBridge, "/atp");
+    const launch = (sandbox: "protected" | "unrestricted") => host.piArgs("abcdef", undefined, undefined, { ...features, sandbox });
+    const { args, env } = launch("protected");
+    expect(env.PIGNA_SANDBOX).toBe("protected");
+    expect(launch("unrestricted").env.PIGNA_SANDBOX).toBe("unrestricted");
+    expect(args).toEqual(launch("unrestricted").args);
+    if (process.platform === "linux") expect(args).toContain(join("/app", "resources", "approval-extension.ts"));
+  });
+  it.runIf(process.platform === "linux")("restores the normal tools on unrestricted resumes", () => {
+    const args = argsFor({ ...base, sandbox: "unrestricted" });
+    expect(args).toContain(join("/app", "resources", "browser-extension.ts"));
+    expect(args[args.indexOf("--tools") + 1]).toContain("+read,+bash,+edit,+write");
+  });
+});
+
 describe("piArgs pr-review skill", () => {
   it("loads the bundled pr-review skill only when GitHub is on", () => {
     expect(argsFor(base).join(" ")).not.toContain("pr-review");
@@ -1011,17 +1034,45 @@ describe("command semantics", () => {
   const phone = { caller: { device: "dev1" }, clientId: "p", bootId: "b" } as const;
   const rec = (type: string, extra: object = {}) => ({ type, ...extra });
 
-  async function setup() {
+  async function setup(features?: SessionFeatures) {
     const { SessionHost: Host } = await import("./session-host");
     fake.pis.length = 0;
     fake.responded.length = 0;
     fake.send = async () => undefined;
     const events: { kind: string; [key: string]: unknown }[] = [];
     const yolo = { on: false };
-    const host = new Host((batch) => void events.push(...(batch.events as never[])), bridge as unknown as AgentBridge, "/atp", undefined, () => yolo.on);
+    const host = new Host((batch) => void events.push(...(batch.events as never[])), bridge as unknown as AgentBridge, "/atp", features && (async () => features), () => yolo.on);
     const { handle } = await host.open(request);
     return { host, handle, events, pi: fake.pis[0]!, yolo };
   }
+
+  it.each(["protected", "strict"] as const)("blocks direct shell calls and keeps approvals manual in %s", async (sandbox) => {
+    const { host, handle, pi, yolo } = await setup({ ...base, sandbox });
+    yolo.on = true;
+    expect(host.stateOf(handle)?.sandbox).toBe(sandbox);
+    expect((await host.command(handle, { type: "bash", command: "pwd" })).success).toBe(false);
+    pi.handlers.onRecords([{ type: "extension_ui_request", id: "review", method: "confirm", title: "Apply changes?" }]);
+    expect(fake.responded).toHaveLength(0);
+    expect(host.stateOf(handle)?.dialogs.map((dialog) => dialog.id)).toContain("review");
+  });
+
+  it.runIf(process.platform === "linux")("restarts only the idle chat with its saved session and desktop-selected permissions", async () => {
+    const { host, handle, pi } = await setup({ ...base, sandbox: "protected" });
+    const switchMode = { type: "set_sandbox", mode: "unrestricted" } as const;
+    await expect(host.command(handle, switchMode, phone)).rejects.toMatchObject({ code: "scope_denied" });
+    pi.handlers.onRecords([rec("agent_start")]);
+    expect((await host.command(handle, switchMode)).success).toBe(false);
+    expect(pi.closed).toBe(false);
+    pi.handlers.onRecords([rec("agent_settled")]);
+    expect((await host.command(handle, switchMode)).success).toBe(true);
+    expect(pi.closed).toBe(true);
+    expect(fake.pis.at(-1)?.opts.sessionPath).toBe(request.sessionPath);
+    expect(host.stateOf(handle)?.sandbox).toBe("unrestricted");
+    expect((await host.command(handle, { type: "bash", command: "pwd" })).success).toBe(true);
+    expect((await host.command(handle, { type: "set_sandbox", mode: "strict" })).success).toBe(true);
+    expect(host.stateOf(handle)?.sandbox).toBe("strict");
+    expect((await host.command(handle, { type: "bash", command: "pwd" })).success).toBe(false);
+  });
 
   it("with yolo on, allows approvals without a card and leaves the rest to the user", async () => {
     const { host, handle, events, pi, yolo } = await setup();
